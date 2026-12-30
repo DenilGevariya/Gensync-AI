@@ -40,13 +40,13 @@
 
 ```mermaid
 flowchart LR
-    U["User Browser"] --> MW["Clerk Middleware<br/>(middleware.js)"]
-    MW --> APP["Next.js 15 App Router<br/>(Pages & Server Components)"]
-    APP --> SA["Next.js Server Actions<br/>(actions/*)"]
-    SA --> GEM["Google Gemini 2.5 Flash<br/>(@google/generative-ai)"]
-    SA --> PRISMA["Prisma 7 Client<br/>(@prisma/adapter-pg)"]
+    U["User Browser"] --> MW["Clerk Middleware"]
+    MW --> APP["Next.js 15 App Router"]
+    APP --> SA["Server Actions"]
+    SA --> GEM["Gemini 2.5 Flash AI"]
+    SA --> PRISMA["Prisma 7 Client"]
     PRISMA --> DB[("Neon PostgreSQL")]
-    ING["Inngest Weekly Cron<br/>(/api/inngest)"] --> GEM
+    ING["Inngest Weekly Cron"] --> GEM
     ING --> PRISMA
 ```
 
@@ -100,7 +100,7 @@ Gensync-AI/
 │   ├── layout.js
 │   └── page.jsx              # Public landing page
 ├── components/               # Header, Hero, ThemeProvider, UI primitives
-├── data/                     # Industries, FAQs, features, testimonials
+├── data/                     # Industries, FAQs, and features
 ├── hooks/                    # Custom React hooks (useFetch)
 ├── lib/                      # Prisma client, Clerk user sync, Inngest client/functions
 ├── prisma/                   # Prisma schema & SQL migrations
@@ -190,18 +190,3 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 3. Add all environment variables from `.env.example` in **Project Settings → Environment Variables**.
 4. Deploy — the build command (`prisma generate && next build --turbopack`) runs automatically.
 5. Add your Vercel deployment URL to **Clerk Dashboard** allowed origins/redirects and sync `/api/inngest` in **Inngest Cloud** if using scheduled insights updates.
-
----
-
-## 👥 Team Gensync
-
-- **Denil Gevariya**
-- **Dhruvi Paghdal**
-- **Krushna Kachadiya**
-- **Mohit Chaudhari**
-
----
-
-<div align="center">
-  <sub>Built with ❤️ by Team Gensync</sub>
-</div>
