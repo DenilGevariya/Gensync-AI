@@ -4,13 +4,13 @@ import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const genAI=new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
-const model= genAI.getGenerativeModel({
-    model:"gemini-1.5-flash",
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const model = genAI.getGenerativeModel({
+  model: "gemini-2.5-flash",
+});
 
-})
-export const generateAIInsights=async(industry)=>{  
-      const prompt = `
+export const generateAIInsights = async (industry) => {
+  const prompt = `
           Analyze the current state of the ${industry} industry and provide insights in ONLY the following JSON format without any additional notes or explanations:
           {
             "salaryRanges": [
@@ -19,7 +19,7 @@ export const generateAIInsights=async(industry)=>{
             "growthRate": number,
             "demandLevel": "HIGH" | "MEDIUM" | "LOW",
             "topSkills": ["skill1", "skill2"],
-            "marketOutlook": "POSTIVE" | "NEUTRAL" | "NEGATIVE",
+            "marketOutlook": "POSITIVE" | "NEUTRAL" | "NEGATIVE",
             "keyTrends": ["trend1", "trend2"],
             "recommendedSkills": ["skill1", "skill2"]
           }
@@ -29,13 +29,24 @@ export const generateAIInsights=async(industry)=>{
           Growth rate should be a percentage.
           Include at least 5 skills and trends.
         `;
-        const result=await model.generateContent(prompt);
-        const response=result.response;
-        const text=response.text()
-        const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
-        return JSON.parse(cleanedText)
+  const result = await model.generateContent(prompt);
+  const response = result.response;
+  const text = response.text();
+  const cleanedText = text.replace(/```(?:json)?\n?/g, "").replace(/```/g, "").trim();
+  const parsed = JSON.parse(cleanedText);
 
-}
+  const validDemand = ["HIGH", "MEDIUM", "LOW"];
+  const validOutlook = ["POSITIVE", "NEUTRAL", "NEGATIVE"];
+
+  const demandLevel = String(parsed.demandLevel || "").toUpperCase();
+  const marketOutlook = String(parsed.marketOutlook || "").toUpperCase();
+
+  return {
+    ...parsed,
+    demandLevel: validDemand.includes(demandLevel) ? demandLevel : "MEDIUM",
+    marketOutlook: validOutlook.includes(marketOutlook) ? marketOutlook : "NEUTRAL",
+  };
+};
 
 export async function getIndustryInsights() {
   const { userId } = await auth();
@@ -49,8 +60,7 @@ export async function getIndustryInsights() {
   });
 
   if (!user) throw new Error("User not found");
-
-  if (!user) throw new Error("User not found");
+  if (!user.industry) throw new Error("Please complete onboarding first");
 
   // If no insights exist, generate them
   if (!user.industryInsight) {

@@ -21,7 +21,7 @@ export default function RootLayout({ children }) {
       }
     }>
       <html lang="en" suppressHydrationWarning>
-        <body className={`${inter.className}`}>
+        <body className={`${inter.className} flex min-h-screen flex-col`}>
           <ThemeProvider
             attribute="class"
             defaultTheme="dark"
@@ -30,7 +30,7 @@ export default function RootLayout({ children }) {
           >
             {/* header */}
             <Header />
-            <main className="min-h-screen">{children}</main>
+            <main className="flex-1">{children}</main>
             <Toaster richColors/>
             <footer className="bg-muted/50 py-12">
               <div className="container mx-auto px-4 text-center text-gray-200">

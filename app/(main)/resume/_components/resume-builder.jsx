@@ -21,14 +21,15 @@ import { saveResume } from "@/actions/resume";
 import { EntryForm } from "./entry-form";
 import useFetch from "@/hooks/use-fetch";
 import { useUser } from "@clerk/nextjs";
+import { useTheme } from "next-themes";
 import { entriesToMarkdown } from "@/app/lib/helper";
 import { resumeSchema } from "@/app/lib/schema";
-// import html2pdf from "html2pdf.js/dist/html2pdf.min.js";
 
 export default function ResumeBuilder({ initialContent }) {
   const [activeTab, setActiveTab] = useState("edit");
-  const [previewContent, setPreviewContent] = useState(initialContent);
+  const [previewContent, setPreviewContent] = useState(initialContent || "");
   const { user } = useUser();
+  const { resolvedTheme } = useTheme();
   const [resumeMode, setResumeMode] = useState("preview");
 
   const {
@@ -53,11 +54,11 @@ export default function ResumeBuilder({ initialContent }) {
     loading: isSaving,
     fn: saveResumeFn,
     data: saveResult,
-    error: saveError,
   } = useFetch(saveResume);
 
   // Watch form fields for preview updates
   const formValues = watch();
+  const serializedFormValues = JSON.stringify(formValues);
 
   useEffect(() => {
     if (initialContent) setActiveTab("preview");
@@ -66,88 +67,86 @@ export default function ResumeBuilder({ initialContent }) {
   // Update preview content when form values change
   useEffect(() => {
     if (activeTab === "edit") {
-      const newContent = getCombinedContent();
-      setPreviewContent(newContent ? newContent : initialContent);
-    }
-  }, [formValues, activeTab]);
+      const { contactInfo, summary, skills, experience, education, projects } =
+        formValues;
+      const parts = [];
+      if (contactInfo?.email) parts.push(`📧 ${contactInfo.email}`);
+      if (contactInfo?.mobile) parts.push(`📱 ${contactInfo.mobile}`);
+      if (contactInfo?.linkedin)
+        parts.push(`💼 [LinkedIn](${contactInfo.linkedin})`);
+      if (contactInfo?.twitter)
+        parts.push(`🐦 [Twitter](${contactInfo.twitter})`);
 
-  // Handle save result
+      const contactMarkdown =
+        parts.length > 0
+          ? `## <div align="center">${user?.fullName || ""}</div>\n\n<div align="center">\n\n${parts.join(" | ")}\n\n</div>`
+          : "";
+
+      const newContent = [
+        contactMarkdown,
+        summary && `## Professional Summary\n\n${summary}`,
+        skills && `## Skills\n\n${skills}`,
+        entriesToMarkdown(experience, "Work Experience"),
+        entriesToMarkdown(education, "Education"),
+        entriesToMarkdown(projects, "Projects"),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
+      setPreviewContent(newContent || initialContent || "");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serializedFormValues, activeTab, initialContent, user?.fullName]);
+
+  // Handle save result (useFetch handles error toasts)
   useEffect(() => {
     if (saveResult && !isSaving) {
       toast.success("Resume saved successfully!");
     }
-    if (saveError) {
-      toast.error(saveError.message || "Failed to save resume");
-    }
-  }, [saveResult, saveError, isSaving]);
-
-  const getContactMarkdown = () => {
-    const { contactInfo } = formValues;
-    const parts = [];
-    if (contactInfo.email) parts.push(`📧 ${contactInfo.email}`);
-    if (contactInfo.mobile) parts.push(`📱 ${contactInfo.mobile}`);
-    if (contactInfo.linkedin)
-      parts.push(`💼 [LinkedIn](${contactInfo.linkedin})`);
-    if (contactInfo.twitter) parts.push(`🐦 [Twitter](${contactInfo.twitter})`);
-
-    return parts.length > 0
-      ? `## <div align="center">${user.fullName}</div>
-        \n\n<div align="center">\n\n${parts.join(" | ")}\n\n</div>`
-      : "";
-  };
-
-  const getCombinedContent = () => {
-    const { summary, skills, experience, education, projects } = formValues;
-    return [
-      getContactMarkdown(),
-      summary && `## Professional Summary\n\n${summary}`,
-      skills && `## Skills\n\n${skills}`,
-      entriesToMarkdown(experience, "Work Experience"),
-      entriesToMarkdown(education, "Education"),
-      entriesToMarkdown(projects, "Projects"),
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-  };
+  }, [saveResult, isSaving]);
 
   const [isGenerating, setIsGenerating] = useState(false);
 
-//   const generatePDF = async () => {
-//     setIsGenerating(true);
-//     try {
-//       const element = document.getElementById("resume-pdf");
-//       const opt = {
-//         margin: [15, 15],
-//         filename: "resume.pdf",
-//         image: { type: "jpeg", quality: 0.98 },
-//         html2canvas: { scale: 2 },
-//         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-//       };
-
-//       await html2pdf().set(opt).from(element).save();
-//     } catch (error) {
-//       console.error("PDF generation error:", error);
-//     } finally {
-//       setIsGenerating(false);
-//     }
-//   };
-
-  const onSubmit = async (data) => {
+  const generatePDF = async () => {
+    setIsGenerating(true);
     try {
-      const formattedContent = previewContent
+      const html2pdf = (await import("html2pdf.js/dist/html2pdf.min.js")).default;
+      const element = document.getElementById("resume-pdf");
+      if (!element) {
+        throw new Error("Resume preview element not found");
+      }
+      const opt = {
+        margin: [15, 15],
+        filename: "resume.pdf",
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      };
+
+      await html2pdf().set(opt).from(element).save();
+    } catch (error) {
+      console.error("PDF generation error:", error);
+      toast.error("Failed to generate PDF");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const onSubmit = async () => {
+    try {
+      const formattedContent = (previewContent || "")
         .replace(/\n/g, "\n") // Normalize newlines
         .replace(/\n\s*\n/g, "\n\n") // Normalize multiple newlines to double newlines
         .trim();
 
-      console.log(previewContent, formattedContent);
-      await saveResumeFn(previewContent);
+      await saveResumeFn(formattedContent);
     } catch (error) {
       console.error("Save error:", error);
     }
   };
 
   return (
-    <div data-color-mode="light" className="space-y-4">
+    <div data-color-mode={resolvedTheme === "light" ? "light" : "dark"} className="space-y-4">
       <div className="flex flex-col md:flex-row justify-between items-center gap-2">
         <h1 className="font-bold gradianet-title text-5xl md:text-6xl">
           Resume Builder
@@ -170,7 +169,7 @@ export default function ResumeBuilder({ initialContent }) {
               </>
             )}
           </Button>
-          <Button disabled={isGenerating}>
+          <Button onClick={generatePDF} disabled={isGenerating}>
             {isGenerating ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -204,7 +203,6 @@ export default function ResumeBuilder({ initialContent }) {
                     {...register("contactInfo.email")}
                     type="email"
                     placeholder="your@email.com"
-                    error={errors.contactInfo?.email}
                   />
                   {errors.contactInfo?.email && (
                     <p className="text-sm text-red-500">
@@ -267,7 +265,6 @@ export default function ResumeBuilder({ initialContent }) {
                     {...field}
                     className="h-32"
                     placeholder="Write a compelling professional summary..."
-                    error={errors.summary}
                   />
                 )}
               />
@@ -287,7 +284,6 @@ export default function ResumeBuilder({ initialContent }) {
                     {...field}
                     className="h-32"
                     placeholder="List your key skills..."
-                    error={errors.skills}
                   />
                 )}
               />
@@ -389,7 +385,7 @@ export default function ResumeBuilder({ initialContent }) {
             <div className="flex p-3 gap-2 items-center border-2 border-yellow-600 text-yellow-600 rounded mb-2">
               <AlertTriangle className="h-5 w-5" />
               <span className="text-sm">
-                You will lose editied markdown if you update the form data.
+                You will lose edited markdown if you update the form data.
               </span>
             </div>
           )}

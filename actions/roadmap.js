@@ -6,7 +6,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({
-  model: "gemini-1.5-flash",
+  model: "gemini-2.5-flash",
 });
 
 /**
@@ -32,27 +32,32 @@ Requirements:
    - target node id
    - (optional) animated:true, type:"smoothstep"
 
-Return response strictly in this JSON format:
+Return response strictly in this valid JSON format (with double-quoted property names):
 {
-  roadmapTitle: "",
-  description: "",
-  duration: "",
-  initialNodes: [ ... ],
-  initialEdges: [ ... ]
+  "roadmapTitle": "",
+  "description": "",
+  "duration": "",
+  "initialNodes": [],
+  "initialEdges": []
 }
     Rules:
-  - Steps must go from fundamentals → intermediate → advanced.
+  - Steps must go from fundamentals -> intermediate -> advanced.
   - Include branching if there are specializations.
   - Use unique IDs for all nodes/edges.
   - Spread nodes with meaningful x/y positions so they form a readable tree (vertical like roadmap.sh).
-  - Provide 10–15 steps minimum.
+  - Provide 10-15 steps minimum.
   - Return ONLY JSON (no markdown, no explanation).
 
   `;
 
   const result = await model.generateContent(prompt);
   const text = result.response.text();
-  const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
+  let cleanedText = text.replace(/```(?:json)?\n?/g, "").replace(/```/g, "").trim();
+  const jsonStart = cleanedText.indexOf("{");
+  const jsonEnd = cleanedText.lastIndexOf("}") + 1;
+  if (jsonStart !== -1 && jsonEnd > jsonStart) {
+    cleanedText = cleanedText.substring(jsonStart, jsonEnd);
+  }
 
   return JSON.parse(cleanedText);
 };
@@ -96,7 +101,7 @@ export async function getUserRoadmap(id) {
   const user = await db.user.findUnique({
     where: { clerkUserId: userId },
   });
-  if (!userId) throw new Error("User Not Found");
+  if (!user) throw new Error("User Not Found");
 
   return await db.roadmap.findUnique({
     where: {

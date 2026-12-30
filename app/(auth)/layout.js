@@ -1,9 +1,11 @@
-import React from 'react'
+import React from "react";
 
-const AuthLayout = ({children}) => {
+const AuthLayout = ({ children }) => {
   return (
-    <div className='flex justify-center pt-40'>{children}</div>
-  )
-}
+    <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center px-4 pt-24 pb-10">
+      {children}
+    </div>
+  );
+};
 
 export default AuthLayout;

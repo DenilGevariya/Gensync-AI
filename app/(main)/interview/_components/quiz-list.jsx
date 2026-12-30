@@ -79,7 +79,7 @@ export default function QuizList({ assessments }) {
       <Dialog open={!!selectedQuiz} onOpenChange={() => setSelectedQuiz(null)}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle></DialogTitle>
+            <DialogTitle className="sr-only">Quiz Results</DialogTitle>
           </DialogHeader>
           <QuizResult
             result={selectedQuiz}

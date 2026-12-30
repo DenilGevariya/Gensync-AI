@@ -1,12 +1,16 @@
 import { z } from "zod";
 
 export const onboardingSchema = z.object({
-  industry: z.string({
-    required_error: "Please select an industry",
-  }),
-  subIndustry: z.string({
-    required_error: "Please select a specialization",
-  }),
+  industry: z
+    .string({
+      error: "Please select an industry",
+    })
+    .min(1, "Please select an industry"),
+  subIndustry: z
+    .string({
+      error: "Please select a specialization",
+    })
+    .min(1, "Please select a specialization"),
   bio: z.string().max(500).optional(),
   experience: z
     .string()
@@ -77,7 +81,7 @@ export const resumeAnalysisSchema = z.object({
   jobTitle: z.string().min(1, "Job title is required"), 
   jobDescription: z.string().min(1, "Job description is required"),
   resumeFile: z.any().refine(
-    (file) => file instanceof File,
+    (file) => (typeof File !== "undefined" ? file instanceof File : Boolean(file)),
     "Please upload a resume file"
   ).refine(
     (file) => file?.size <= 5 * 1024 * 1024, // 5MB

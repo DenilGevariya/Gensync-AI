@@ -7,19 +7,18 @@ import { join } from 'path';
 import { existsSync } from 'fs';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({
-  model: "gemini-1.5-flash",
+  model: "gemini-2.5-flash",
 });
 // Enhanced PDF text extraction
 async function extractTextFromPDF(buffer) {
   let resumeText = "";
   let method = "";
   console.log("Starting PDF extraction...");
-  // Method 1: pdf-parse (primary)
+  // Method 1: pdf-parse (import lib directly to avoid index.js test-file read bug)
   try {
-    const pdf = (await import('pdf-parse')).default;
+    const pdf = (await import("pdf-parse/lib/pdf-parse.js")).default;
     const pdfData = await pdf(buffer, {
       max: 0, // Extract all pages
-      version: 'v1.10.100'
     });
     resumeText = pdfData.text?.trim() || "";
     method = "pdf-parse";
@@ -110,24 +109,34 @@ export async function analyzeResume(formData) {
       type: resumeFile?.type
     });
 
+    if (!companyName || !jobTitle || !jobDescription) {
+      throw new Error("Please fill in company name, job title, and job description");
+    }
+
     if (!resumeFile || resumeFile.size === 0) {
       throw new Error("Please upload a resume file");
     }
 
-    // Save file
+    // Read file buffer
     const bytes = await resumeFile.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    
+
     const timestamp = Date.now();
     const filename = `resume_${userId}_${timestamp}.pdf`;
-    
-    const uploadsDir = join(process.cwd(), 'public', 'uploads');
-    if (!existsSync(uploadsDir)) {
-      await mkdir(uploadsDir, { recursive: true });
+
+    // Save file locally when filesystem is writable (skip gracefully on read-only serverless fs)
+    let resumeUrl = `/uploads/${filename}`;
+    try {
+      const uploadsDir = join(process.cwd(), "public", "uploads");
+      if (!existsSync(uploadsDir)) {
+        await mkdir(uploadsDir, { recursive: true });
+      }
+      const filepath = join(uploadsDir, filename);
+      await writeFile(filepath, buffer);
+    } catch (fsError) {
+      console.warn("Skipping local upload write:", fsError.message);
+      resumeUrl = `memory://${filename}`;
     }
-    
-    const filepath = join(uploadsDir, filename);
-    await writeFile(filepath, buffer);
 
     // Extract text
     const { text: resumeText, method } = await extractTextFromPDF(buffer);
@@ -154,7 +163,7 @@ export async function analyzeResume(formData) {
         companyName,
         jobTitle,
         jobDescription,
-        resumeUrl: `/uploads/${filename}`,
+        resumeUrl,
         atsScore: analysis.atsScore,
         analysis: analysis,
       },
@@ -184,7 +193,7 @@ EXTRACTION METHOD: ${extractionMethod}
 JOB DETAILS:
 Company: ${companyName}
 Position: ${jobTitle}
-Job Description: ${jobDescription.substring(0, 4000)}
+Job Description: ${(jobDescription || "").substring(0, 4000)}
 
 INSTRUCTIONS:
 1.  perform detailed analysis comparing resume against job requirements
@@ -254,11 +263,14 @@ JSON Response:`;
   console.log("AI response received, length:", text.length);
 
   // Parse JSON response
-  let cleanedText = text.replace(/``````/g, '').trim();
-  const jsonStart = cleanedText.indexOf('{');
-  const jsonEnd = cleanedText.lastIndexOf('}') + 1;
-  
-  if (jsonStart !== -1 && jsonEnd !== -1) {
+  let cleanedText = text
+    .replace(/```(?:json)?\n?/g, "")
+    .replace(/```/g, "")
+    .trim();
+  const jsonStart = cleanedText.indexOf("{");
+  const jsonEnd = cleanedText.lastIndexOf("}") + 1;
+
+  if (jsonStart !== -1 && jsonEnd > jsonStart) {
     cleanedText = cleanedText.substring(jsonStart, jsonEnd);
   }
 

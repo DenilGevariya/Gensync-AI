@@ -68,11 +68,9 @@ export default function Quiz() {
 
   const finishQuiz = async () => {
     const score = calculateScore();
-    try {
-      await saveQuizResultFn(quizData, answers, score);
+    const res = await saveQuizResultFn(quizData, answers, score);
+    if (res) {
       toast.success("Quiz completed!");
-    } catch (error) {
-      toast.error(error.message || "Failed to save quiz results");
     }
   };
 
@@ -131,7 +129,7 @@ export default function Quiz() {
         <p className="text-lg font-medium">{question.question}</p>
         <RadioGroup
           onValueChange={handleAnswer}
-          value={answers[currentQuestion]}
+          value={answers[currentQuestion] ?? ""}
           className="space-y-2"
         >
           {question.options.map((option, index) => (

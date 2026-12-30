@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback } from "react";
-import ReactFlow, {
+import {
+  ReactFlow,
   Background,
   Controls,
   MiniMap,
@@ -9,8 +10,8 @@ import ReactFlow, {
   useEdgesState,
   Handle,
   Position,
-} from "reactflow";
-import "reactflow/dist/style.css";
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
 
 // --- Custom Node component ---
 function TurboNode({ data }) {
@@ -22,6 +23,7 @@ function TurboNode({ data }) {
         <a
           href={data.link}
           target="_blank"
+          rel="noopener noreferrer"
           className="mt-2 inline-block text-blue-500 text-sm underline"
         >
           Learn More
@@ -44,6 +46,7 @@ function BranchNode({ data }) {
         <a
           href={data.link}
           target="_blank"
+          rel="noopener noreferrer"
           className="mt-2 inline-block text-green-700 text-sm underline"
         >
           Learn More

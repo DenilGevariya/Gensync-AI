@@ -11,6 +11,7 @@ const HeroSection = () => {
     const imageElement = imageref.current;
 
     const handleScroll = () => {
+      if (!imageElement) return;
       const scrollPosition = window.scrollY;
       const scrollThreshold = 100;
 
@@ -44,9 +45,9 @@ const HeroSection = () => {
               Get Started
             </Button>
           </Link>
-          <Link href="/dashboard">
+          <Link href="/resume-analyzer/upload">
             <Button size="lg" className="px-8" variant="outline">
-              Get Started
+              Analyze Resume
             </Button>
           </Link>
         </div>

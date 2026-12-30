@@ -1,10 +1,9 @@
-import { db } from "@/lib/prisma";
+import { getUserRoadmap } from "@/actions/roadmap";
 import RoadmapCanvas from "../_components/Roadmapcanvas";
 
 export default async function RoadmapPage({ params }) {
-  const roadmap = await db.roadmap.findUnique({
-    where: { id: params.roadmapid },
-  });
+  const { roadmapid } = await params;
+  const roadmap = await getUserRoadmap(roadmapid);
 
   if (!roadmap) {
     return (
@@ -13,9 +12,14 @@ export default async function RoadmapPage({ params }) {
   }
 
   // parse roadmapData from Prisma (stored as JSON)
-  const data = roadmap.roadmapData;
-  const { roadmapTitle, description, duration, initialNodes, initialEdges } =
-    data;
+  const data = roadmap.roadmapData || {};
+  const {
+    roadmapTitle = "",
+    description = "",
+    duration = "",
+    initialNodes = [],
+    initialEdges = [],
+  } = data;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 h-screen">

@@ -86,7 +86,7 @@ export default async function Header() {
                 <DropdownMenuItem asChild>
                   <Link href="/resume-analyzer/upload" className="flex items-center gap-2">
                     <Scan className="h-4 w-4" />
-                    Anylyze Resume
+                    Analyze Resume
                   </Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -108,7 +108,6 @@ export default async function Header() {
                   userPreviewMainIdentifier: "font-semibold",
                 },
               }}
-              afterSignOutUrl="/"
             />
           </SignedIn>
         </div>

@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
 import {
   Dialog,
@@ -13,10 +13,10 @@ import {
 
 import { LineSquiggle, SparkleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { createRoadmap, generateAIRoadmap } from "@/actions/roadmap";
+import { createRoadmap } from "@/actions/roadmap";
 import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
-import useFetch from "@/hooks/use-fetch";
+import { toast } from "sonner";
 
 const RoadmapDialouge = () => {
   const [field, setField] = useState("");
@@ -35,6 +35,7 @@ const RoadmapDialouge = () => {
       //   later you can redirect, show toast, or update UI with roadmap
     } catch (err) {
       console.error("Error generating roadmap:", err);
+      toast.error(err.message || "Failed to generate roadmap");
     } finally {
       setLoading(false);
     }
@@ -53,7 +54,7 @@ const RoadmapDialouge = () => {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Enter Postion/Skill to Generate Roadmap</DialogTitle>
+          <DialogTitle>Enter Position/Skill to Generate Roadmap</DialogTitle>
           <DialogDescription asChild>
             <div className="mt-2">
               <Input

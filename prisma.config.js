@@ -1,13 +1,12 @@
-// prisma.config.js
+require("dotenv/config");
 const { defineConfig } = require("prisma/config");
 
 module.exports = defineConfig({
-  datasources: {
-    db: {
-      url: process.env.DATABASE_URL,
-    },
+  schema: "prisma/schema.prisma",
+  migrations: {
+    path: "prisma/migrations",
   },
-  migrate: {
-    datasource: "db",
+  datasource: {
+    url: process.env.DATABASE_URL ?? "",
   },
 });
