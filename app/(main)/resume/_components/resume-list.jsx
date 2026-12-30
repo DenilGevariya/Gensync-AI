@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { Edit, FileText, Trash2 } from "lucide-react";
+import { Edit, FileText, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Card,
@@ -27,14 +29,18 @@ import { deleteResume } from "@/actions/resume";
 
 export default function ResumeList({ resumes }) {
   const router = useRouter();
+  const [deletingId, setDeletingId] = useState(null);
 
   const handleDelete = async (id) => {
+    setDeletingId(id);
     try {
       await deleteResume(id);
       toast.success("Resume deleted successfully!");
       router.refresh();
     } catch (error) {
       toast.error(error.message || "Failed to delete resume");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -67,22 +73,24 @@ export default function ResumeList({ resumes }) {
                 </CardDescription>
               </div>
               <div className="flex space-x-2 shrink-0">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => router.push(`/resume/${resume.id}`)}
-                  title="Edit Resume"
-                >
-                  <Edit className="h-4 w-4" />
+                <Button variant="outline" size="icon" asChild>
+                  <Link href={`/resume/${resume.id}`} title="Edit Resume">
+                    <Edit className="h-4 w-4" />
+                  </Link>
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button
                       variant="outline"
                       size="icon"
+                      disabled={deletingId === resume.id}
                       title="Delete Resume"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {deletingId === resume.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>

@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { Edit2, Eye, Trash2 } from "lucide-react";
+import { Eye, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Card,
@@ -27,14 +29,18 @@ import { deleteCoverLetter } from "@/actions/cover-letter";
 
 export default function CoverLetterList({ coverLetters }) {
   const router = useRouter();
+  const [deletingId, setDeletingId] = useState(null);
 
   const handleDelete = async (id) => {
+    setDeletingId(id);
     try {
       await deleteCoverLetter(id);
       toast.success("Cover letter deleted successfully!");
       router.refresh();
     } catch (error) {
       toast.error(error.message || "Failed to delete cover letter");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -66,17 +72,24 @@ export default function CoverLetterList({ coverLetters }) {
                 </CardDescription>
               </div>
               <div className="flex space-x-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => router.push(`/ai-cover-letter/${letter.id}`)}
-                >
-                  <Eye className="h-4 w-4" />
+                <Button variant="outline" size="icon" asChild>
+                  <Link href={`/ai-cover-letter/${letter.id}`} title="View Cover Letter">
+                    <Eye className="h-4 w-4" />
+                  </Link>
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="icon">
-                      <Trash2 className="h-4 w-4" />
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      disabled={deletingId === letter.id}
+                      title="Delete Cover Letter"
+                    >
+                      {deletingId === letter.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>

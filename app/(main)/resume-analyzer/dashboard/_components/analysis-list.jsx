@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { Eye, FileText, Trash2 } from "lucide-react";
+import { Eye, FileText, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Card,
@@ -34,14 +36,18 @@ const getScoreBadgeClass = (score) => {
 
 export default function AnalysisList({ analyses }) {
   const router = useRouter();
+  const [deletingId, setDeletingId] = useState(null);
 
   const handleDelete = async (id) => {
+    setDeletingId(id);
     try {
       await deleteResumeAnalysis(id);
       toast.success("Resume analysis deleted successfully!");
       router.refresh();
     } catch (error) {
       toast.error(error.message || "Failed to delete resume analysis");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -85,24 +91,27 @@ export default function AnalysisList({ analyses }) {
                 </CardDescription>
               </div>
               <div className="flex space-x-2 shrink-0">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() =>
-                    router.push(`/resume-analyzer/dashboard/${item.id}`)
-                  }
-                  title="View Analysis"
-                >
-                  <Eye className="h-4 w-4" />
+                <Button variant="outline" size="icon" asChild>
+                  <Link
+                    href={`/resume-analyzer/dashboard/${item.id}`}
+                    title="View Analysis"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Link>
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button
                       variant="outline"
                       size="icon"
+                      disabled={deletingId === item.id}
                       title="Delete Analysis"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {deletingId === item.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>

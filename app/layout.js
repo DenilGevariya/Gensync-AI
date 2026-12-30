@@ -1,7 +1,9 @@
 import { Inter } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import Header from "@/components/Header";
+import NavigationProgress from "@/components/NavigationProgress";
 import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { Toaster } from "sonner";
@@ -28,6 +30,9 @@ export default function RootLayout({ children }) {
             enableSystem
             disableTransitionOnChange
           >
+            <Suspense fallback={null}>
+              <NavigationProgress />
+            </Suspense>
             {/* header */}
             <Header />
             <main className="flex-1">{children}</main>

@@ -8,6 +8,7 @@ import {
   Eye,
   FileText,
   GraduationCap,
+  Loader2,
   Map,
   PenBox,
   Scan,
@@ -35,6 +36,7 @@ export default function HistoryView({ history }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [deletingKey, setDeletingKey] = useState(null);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -131,6 +133,8 @@ export default function HistoryView({ history }) {
   }, [history, query]);
 
   const handleDelete = async (item) => {
+    const key = `${item.type}-${item.id}`;
+    setDeletingKey(key);
     try {
       if (item.type === "roadmap") await deleteRoadmap(item.id);
       else if (item.type === "analysis") await deleteResumeAnalysis(item.id);
@@ -140,6 +144,8 @@ export default function HistoryView({ history }) {
       router.refresh();
     } catch (error) {
       toast.error(error.message || "Failed to delete item");
+    } finally {
+      setDeletingKey(null);
     }
   };
 
@@ -203,9 +209,14 @@ export default function HistoryView({ history }) {
                       variant="outline"
                       size="icon"
                       title="Delete"
+                      disabled={deletingKey === `${item.type}-${item.id}`}
                       onClick={() => handleDelete(item)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {deletingKey === `${item.type}-${item.id}` ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
                     </Button>
                   )}
                 </div>

@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import React, { Suspense } from "react";
-import { BarLoader } from "react-spinners";
+import React from "react";
+
 const Layout = ({ children }) => {
   return (
     <div className="px-5">
@@ -15,11 +15,7 @@ const Layout = ({ children }) => {
           </Button>
         </Link>
       </div>
-      <Suspense
-        fallback={<BarLoader className="mt-4" width={"100%"} color="gray" />}
-      >
-        {children}
-      </Suspense>
+      {children}
     </div>
   );
 };

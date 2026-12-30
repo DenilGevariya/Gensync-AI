@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 
 import Link from "next/link";
-import { LineSquiggle, SparkleIcon } from "lucide-react";
+import { LineSquiggle, Loader2, SparkleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createRoadmap } from "@/actions/roadmap";
 import { Input } from "@/components/ui/input";
@@ -65,6 +65,7 @@ const RoadmapDialouge = ({ alwaysShowTrigger = false }) => {
               <Input
                 placeholder="e.g Full Stack Developer"
                 value={field}
+                disabled={loading}
                 onChange={(e) => setField(e.target.value)}
               />
             </div>
@@ -78,9 +79,18 @@ const RoadmapDialouge = ({ alwaysShowTrigger = false }) => {
           >
             View past roadmaps
           </Link>
-          <Button onClick={handleGenerate} disabled={loading}>
-            <SparkleIcon className="h-4 w-4" />
-            {loading ? "Generating..." : "Generate"}
+          <Button onClick={handleGenerate} disabled={loading || !field.trim()}>
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Generating...
+              </>
+            ) : (
+              <>
+                <SparkleIcon className="h-4 w-4" />
+                Generate
+              </>
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>
