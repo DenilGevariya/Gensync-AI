@@ -113,7 +113,7 @@ const UploadForm = () => {
       
       if (result.success) {
         toast.success("Resume analyzed successfully!");
-        router.push("/resume-analyzer/dashboard");
+        router.push(`/resume-analyzer/dashboard/${result.id}`);
       }
     } catch (error) {
       console.error("Analysis error:", error);

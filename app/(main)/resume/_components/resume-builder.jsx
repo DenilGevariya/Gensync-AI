@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -25,8 +26,18 @@ import { useTheme } from "next-themes";
 import { entriesToMarkdown } from "@/app/lib/helper";
 import { resumeSchema } from "@/app/lib/schema";
 
-export default function ResumeBuilder({ initialContent }) {
-  const [activeTab, setActiveTab] = useState("edit");
+export default function ResumeBuilder({
+  resumeId = null,
+  initialTitle = "My Resume",
+  initialContent = "",
+  initialFormData = null,
+}) {
+  const router = useRouter();
+  const [currentResumeId, setCurrentResumeId] = useState(resumeId);
+  const [title, setTitle] = useState(initialTitle || "My Resume");
+  const [activeTab, setActiveTab] = useState(
+    initialContent && !initialFormData ? "preview" : "edit"
+  );
   const [previewContent, setPreviewContent] = useState(initialContent || "");
   const { user } = useUser();
   const { resolvedTheme } = useTheme();
@@ -37,16 +48,17 @@ export default function ResumeBuilder({ initialContent }) {
     register,
     handleSubmit,
     watch,
+    getValues,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(resumeSchema),
     defaultValues: {
-      contactInfo: {},
-      summary: "",
-      skills: "",
-      experience: [],
-      education: [],
-      projects: [],
+      contactInfo: initialFormData?.contactInfo || {},
+      summary: initialFormData?.summary || "",
+      skills: initialFormData?.skills || "",
+      experience: initialFormData?.experience || [],
+      education: initialFormData?.education || [],
+      projects: initialFormData?.projects || [],
     },
   });
 
@@ -56,15 +68,9 @@ export default function ResumeBuilder({ initialContent }) {
     data: saveResult,
   } = useFetch(saveResume);
 
-  // Watch form fields for preview updates
   const formValues = watch();
   const serializedFormValues = JSON.stringify(formValues);
 
-  useEffect(() => {
-    if (initialContent) setActiveTab("preview");
-  }, [initialContent]);
-
-  // Update preview content when form values change
   useEffect(() => {
     if (activeTab === "edit") {
       const { contactInfo, summary, skills, experience, education, projects } =
@@ -98,26 +104,36 @@ export default function ResumeBuilder({ initialContent }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serializedFormValues, activeTab, initialContent, user?.fullName]);
 
-  // Handle save result (useFetch handles error toasts)
   useEffect(() => {
     if (saveResult && !isSaving) {
       toast.success("Resume saved successfully!");
+      if (!currentResumeId && saveResult.id) {
+        setCurrentResumeId(saveResult.id);
+        router.replace(`/resume/${saveResult.id}`);
+      } else {
+        router.refresh();
+      }
     }
-  }, [saveResult, isSaving]);
+  }, [saveResult, isSaving, currentResumeId, router]);
 
   const [isGenerating, setIsGenerating] = useState(false);
 
   const generatePDF = async () => {
     setIsGenerating(true);
     try {
-      const html2pdf = (await import("html2pdf.js/dist/html2pdf.min.js")).default;
+      const html2pdf = (await import("html2pdf.js/dist/html2pdf.min.js"))
+        .default;
       const element = document.getElementById("resume-pdf");
       if (!element) {
         throw new Error("Resume preview element not found");
       }
+      const safeName = (title || "resume")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
       const opt = {
         margin: [15, 15],
-        filename: "resume.pdf",
+        filename: `${safeName || "resume"}.pdf`,
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: { scale: 2 },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
@@ -132,29 +148,49 @@ export default function ResumeBuilder({ initialContent }) {
     }
   };
 
-  const onSubmit = async () => {
-    try {
-      const formattedContent = (previewContent || "")
-        .replace(/\n/g, "\n") // Normalize newlines
-        .replace(/\n\s*\n/g, "\n\n") // Normalize multiple newlines to double newlines
-        .trim();
+  const persistResume = async (formDataPayload) => {
+    const formattedContent = (previewContent || "")
+      .replace(/\n/g, "\n")
+      .replace(/\n\s*\n/g, "\n\n")
+      .trim();
 
-      await saveResumeFn(formattedContent);
-    } catch (error) {
-      console.error("Save error:", error);
+    await saveResumeFn({
+      id: currentResumeId,
+      title,
+      content: formattedContent,
+      formData: formDataPayload,
+    });
+  };
+
+  const onSubmit = async (data) => {
+    await persistResume(data);
+  };
+
+  const handleSaveClick = () => {
+    if (activeTab === "preview") {
+      if (!previewContent?.trim()) {
+        toast.error("Resume content cannot be empty");
+        return;
+      }
+      persistResume(initialFormData || getValues());
+      return;
     }
+    handleSubmit(onSubmit)();
   };
 
   return (
-    <div data-color-mode={resolvedTheme === "light" ? "light" : "dark"} className="space-y-4">
-      <div className="flex flex-col md:flex-row justify-between items-center gap-2">
+    <div
+      data-color-mode={resolvedTheme === "light" ? "light" : "dark"}
+      className="space-y-4"
+    >
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <h1 className="font-bold gradianet-title text-5xl md:text-6xl">
           Resume Builder
         </h1>
         <div className="space-x-2">
           <Button
             variant="destructive"
-            onClick={handleSubmit(onSubmit)}
+            onClick={handleSaveClick}
             disabled={isSaving}
           >
             {isSaving ? (
@@ -183,6 +219,19 @@ export default function ResumeBuilder({ initialContent }) {
             )}
           </Button>
         </div>
+      </div>
+
+      {/* Resume Title */}
+      <div className="space-y-2 max-w-md">
+        <label htmlFor="resume-title" className="text-sm font-medium">
+          Resume Title
+        </label>
+        <Input
+          id="resume-title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g., Full Stack Engineer Resume"
+        />
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -392,7 +441,7 @@ export default function ResumeBuilder({ initialContent }) {
           <div className="border rounded-lg">
             <MDEditor
               value={previewContent}
-              onChange={setPreviewContent}
+              onChange={(val) => setPreviewContent(val || "")}
               height={800}
               preview={resumeMode}
             />

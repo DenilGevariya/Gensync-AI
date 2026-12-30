@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+import Link from "next/link";
 import { LineSquiggle, SparkleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createRoadmap } from "@/actions/roadmap";
@@ -18,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-const RoadmapDialouge = () => {
+const RoadmapDialouge = ({ alwaysShowTrigger = false }) => {
   const [field, setField] = useState("");
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false); // control dialog
@@ -45,8 +46,12 @@ const RoadmapDialouge = () => {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
-          variant="outline"
-          className="hidden md:inline-flex items-center gap-2"
+          variant={alwaysShowTrigger ? "default" : "outline"}
+          className={
+            alwaysShowTrigger
+              ? "inline-flex items-center gap-2"
+              : "hidden md:inline-flex items-center gap-2"
+          }
         >
           <LineSquiggle className="h-4 w-4" />
           Generate Roadmap
@@ -65,12 +70,18 @@ const RoadmapDialouge = () => {
             </div>
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="flex flex-col sm:flex-row sm:justify-between gap-2">
+          <Link
+            href="/roadmap"
+            onClick={() => setOpen(false)}
+            className="text-sm text-muted-foreground hover:text-foreground underline self-center"
+          >
+            View past roadmaps
+          </Link>
           <Button onClick={handleGenerate} disabled={loading}>
             <SparkleIcon className="h-4 w-4" />
             {loading ? "Generating..." : "Generate"}
           </Button>
-          {/* <Button variant={'outline'}>Cancel</Button> */}
         </DialogFooter>
       </DialogContent>
     </Dialog>

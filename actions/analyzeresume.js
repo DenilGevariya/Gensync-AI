@@ -2,6 +2,7 @@
 import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { revalidatePath } from "next/cache";
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
@@ -169,6 +170,9 @@ export async function analyzeResume(formData) {
       },
     });
 
+    revalidatePath("/resume-analyzer/dashboard");
+    revalidatePath("/history");
+
     return { success: true, id: resumeAnalysis.id };
 
   } catch (error) {
@@ -309,8 +313,7 @@ JSON Response:`;
   return validatedAnalysis;
 }
 
-// Single function to get all user's resume analyses
-// Change the getUserResumeAnalyses function to return only the latest analysis
+// Get all user's resume analyses
 export async function getUserResumeAnalyses() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
@@ -320,13 +323,51 @@ export async function getUserResumeAnalyses() {
   });
   if (!user) throw new Error("User not found");
 
-  // Get only the most recent analysis
-  const latestAnalysis = await db.resumeAnalysis.findFirst({
+  return await db.resumeAnalysis.findMany({
     where: { userId: user.id },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+// Get a single resume analysis owned by the current user
+export async function getResumeAnalysis(id) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+  });
+  if (!user) throw new Error("User not found");
+
+  return await db.resumeAnalysis.findUnique({
+    where: {
+      id,
+      userId: user.id,
+    },
+  });
+}
+
+// Delete a resume analysis owned by the current user
+export async function deleteResumeAnalysis(id) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+  });
+  if (!user) throw new Error("User not found");
+
+  const deleted = await db.resumeAnalysis.delete({
+    where: {
+      id,
+      userId: user.id,
+    },
   });
 
-  return latestAnalysis; // Return single object instead of array
+  revalidatePath("/resume-analyzer/dashboard");
+  revalidatePath("/history");
+
+  return deleted;
 }
 
 

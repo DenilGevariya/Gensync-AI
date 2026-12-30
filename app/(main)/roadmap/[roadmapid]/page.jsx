@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { getUserRoadmap } from "@/actions/roadmap";
 import RoadmapCanvas from "../_components/Roadmapcanvas";
 
@@ -25,6 +28,12 @@ export default async function RoadmapPage({ params }) {
     <div className="grid grid-cols-1 md:grid-cols-3 h-screen">
       {/* Left column: Info (scrollable) */}
       <div className="p-6 space-y-4 overflow-y-auto md:col-span-1 border-r">
+        <Link href="/roadmap">
+          <Button variant="link" className="gap-2 pl-0">
+            <ArrowLeft className="h-4 w-4" />
+            Back to Roadmaps
+          </Button>
+        </Link>
         <h1 className="text-3xl font-bold">{roadmapTitle}</h1>
         <p className="text-gray-600">{description}</p>
         <span className="inline-block mt-2 px-4 py-1 bg-blue-100 text-blue-600 rounded-full text-sm">

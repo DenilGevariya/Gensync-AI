@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
-export async function saveResume(content) {
+export async function saveResume(input) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
@@ -18,21 +18,43 @@ export async function saveResume(content) {
 
   if (!user) throw new Error("User not found");
 
+  const payload =
+    typeof input === "string"
+      ? { content: input }
+      : input || {};
+
+  const title = payload.title?.trim() || "My Resume";
+  const content = payload.content || "";
+  const formData = payload.formData;
+
   try {
-    const resume = await db.resume.upsert({
-      where: {
-        userId: user.id,
-      },
-      update: {
-        content,
-      },
-      create: {
-        userId: user.id,
-        content,
-      },
-    });
+    let resume;
+    if (payload.id) {
+      resume = await db.resume.update({
+        where: {
+          id: payload.id,
+          userId: user.id,
+        },
+        data: {
+          title,
+          content,
+          ...(formData !== undefined ? { formData } : {}),
+        },
+      });
+    } else {
+      resume = await db.resume.create({
+        data: {
+          userId: user.id,
+          title,
+          content,
+          ...(formData !== undefined ? { formData } : {}),
+        },
+      });
+    }
 
     revalidatePath("/resume");
+    revalidatePath(`/resume/${resume.id}`);
+    revalidatePath("/history");
     return resume;
   } catch (error) {
     console.error("Error saving resume:", error);
@@ -40,11 +62,31 @@ export async function saveResume(content) {
   }
 }
 
-export async function getResume() {
+export async function getResumes() {
+  const { userId } = await auth();
+  if (!userId) return [];
+
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+  });
+
+  if (!user) throw new Error("User not found");
+
+  return await db.resume.findMany({
+    where: {
+      userId: user.id,
+    },
+    orderBy: {
+      updatedAt: "desc",
+    },
+  });
+}
+
+export async function getResume(id) {
   const { userId } = await auth();
 
-    if (!userId) {
-    return null; // instead of throwing
+  if (!userId) {
+    return null;
   }
 
   const user = await db.user.findUnique({
@@ -53,11 +95,45 @@ export async function getResume() {
 
   if (!user) throw new Error("User not found");
 
-  return await db.resume.findUnique({
+  if (id) {
+    return await db.resume.findUnique({
+      where: {
+        id,
+        userId: user.id,
+      },
+    });
+  }
+
+  return await db.resume.findFirst({
     where: {
       userId: user.id,
     },
+    orderBy: {
+      updatedAt: "desc",
+    },
   });
+}
+
+export async function deleteResume(id) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+  });
+
+  if (!user) throw new Error("User not found");
+
+  const deleted = await db.resume.delete({
+    where: {
+      id,
+      userId: user.id,
+    },
+  });
+
+  revalidatePath("/resume");
+  revalidatePath("/history");
+  return deleted;
 }
 
 export async function improveWithAI({ current, type }) {

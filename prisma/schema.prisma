@@ -22,16 +22,16 @@ model User {
   skills          String[]
 
   assessments     Assessment[]
-  resume          Resume?
+  resumes         Resume[]
   coverLetter     CoverLetter[]
   roadmaps        Roadmap[]
-  resumeAnalyses  ResumeAnalysis[]   // <— add this
+  resumeAnalyses  ResumeAnalysis[]
 }
 
 model Assessment {
   id            String    @id @default(cuid())
   userId        String
-  user          User      @relation(fields: [userId], references: [id])
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   quizScore     Float     // Overall quiz score
   questions     Json[]    // Array of {question, answer, userAnswer, isCorrect}
   category      String    // "Technical", "Behavioral", etc.
@@ -44,19 +44,23 @@ model Assessment {
 
 model Resume {
   id          String    @id @default(cuid())
-  userId      String    @unique    // One resume per user
-  user        User      @relation(fields: [userId], references: [id])
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String    @default("My Resume")
   content     String    @db.Text // Markdown content
+  formData    Json?     // Structured form fields for re-editing
   atsScore    Float?
   feedback    String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
 }
 
 model CoverLetter {
   id              String    @id @default(cuid())
   userId          String
-  user            User      @relation(fields: [userId], references: [id])
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   content         String    // Markdown content
   jobDescription  String?
   companyName     String    // Name of the company applying to
@@ -100,7 +104,7 @@ model IndustryInsight {
 model Roadmap {
   id          String   @id @default(cuid())
   userId      String
-  user        User     @relation(fields: [userId], references: [id])
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   field       String   // e.g., "Frontend Development"
   roadmapData Json     // Gemini JSON response for ReactFlow nodes/edges
@@ -114,7 +118,7 @@ model Roadmap {
 model ResumeAnalysis {
   id             String   @id @default(cuid())
   userId         String
-  user           User     @relation(fields: [userId], references: [id])
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   companyName    String
   jobTitle       String

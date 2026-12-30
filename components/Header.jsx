@@ -8,6 +8,8 @@ import {
   ChevronDown,
   StarsIcon,
   Scan,
+  Map,
+  History,
 } from "lucide-react";
 import Link from "next/link";
 import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
@@ -61,11 +63,11 @@ export default async function Header() {
                   <ChevronDown className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuItem asChild>
                   <Link href="/resume" className="flex items-center gap-2">
                     <FileText className="h-4 w-4" />
-                    Build Resume
+                    My Resumes
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -74,7 +76,7 @@ export default async function Header() {
                     className="flex items-center gap-2"
                   >
                     <PenBox className="h-4 w-4" />
-                    Cover Letter
+                    Cover Letters
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -84,9 +86,33 @@ export default async function Header() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/resume-analyzer/upload" className="flex items-center gap-2">
+                  <Link href="/roadmap" className="flex items-center gap-2">
+                    <Map className="h-4 w-4" />
+                    My Roadmaps
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/resume-analyzer/upload"
+                    className="flex items-center gap-2"
+                  >
                     <Scan className="h-4 w-4" />
                     Analyze Resume
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/resume-analyzer/dashboard"
+                    className="flex items-center gap-2"
+                  >
+                    <FileText className="h-4 w-4" />
+                    Resume Analyses
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/history" className="flex items-center gap-2">
+                    <History className="h-4 w-4" />
+                    All History
                   </Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>

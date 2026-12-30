@@ -1,8 +1,9 @@
 "use server";
 
-import {db}  from "@/lib/prisma";
+import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { revalidatePath } from "next/cache";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({
@@ -89,11 +90,35 @@ export async function createRoadmap(field) {
     },
   });
 
+  revalidatePath("/roadmap");
+  revalidatePath("/history");
+
   return roadmap;
 }
 
 /**
  * Get all roadmaps of current user
+ */
+export async function getUserRoadmaps() {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+  });
+  if (!user) throw new Error("User Not Found");
+
+  return await db.roadmap.findMany({
+    where: {
+      userId: user.id,
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+}
+
+/**
+ * Get a single roadmap owned by current user
  */
 export async function getUserRoadmap(id) {
   const { userId } = await auth();
@@ -109,4 +134,28 @@ export async function getUserRoadmap(id) {
       userId: user.id,
     },
   });
+}
+
+/**
+ * Delete a roadmap owned by current user
+ */
+export async function deleteRoadmap(id) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+  });
+  if (!user) throw new Error("User Not Found");
+
+  const deleted = await db.roadmap.delete({
+    where: {
+      id,
+      userId: user.id,
+    },
+  });
+
+  revalidatePath("/roadmap");
+  revalidatePath("/history");
+
+  return deleted;
 }
