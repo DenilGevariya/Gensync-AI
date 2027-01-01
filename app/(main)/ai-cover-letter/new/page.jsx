@@ -1,9 +1,16 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getResumes } from "@/actions/resume";
 import CoverLetterGenerator from "../_components/cover-letter-generator";
 
-export default function NewCoverLetterPage() {
+export default async function NewCoverLetterPage() {
+  const resumes = await getResumes();
+  const resumeOptions = resumes.map((r) => ({
+    id: r.id,
+    title: r.title || "Untitled Resume",
+  }));
+
   return (
     <div className="container mx-auto py-6">
       <div className="flex flex-col space-y-2">
@@ -15,16 +22,16 @@ export default function NewCoverLetterPage() {
         </Link>
 
         <div className="pb-6">
-          <h1 className="text-6xl font-bold gradianet-title">
+          <h1 className="text-5xl md:text-6xl font-bold gradianet-title">
             Create Cover Letter
           </h1>
           <p className="text-muted-foreground">
-            Generate a tailored cover letter for your job application
+            Generate a tailored cover letter grounded in your saved resume
           </p>
         </div>
       </div>
 
-      <CoverLetterGenerator />
+      <CoverLetterGenerator resumes={resumeOptions} />
     </div>
   );
 }

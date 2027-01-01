@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getUserRoadmap } from "@/actions/roadmap";
+import { autoLayoutRoadmap } from "@/lib/roadmap-layout";
 import RoadmapCanvas from "../_components/Roadmapcanvas";
 
 export default async function RoadmapPage({ params }) {
@@ -14,20 +15,23 @@ export default async function RoadmapPage({ params }) {
     );
   }
 
-  // parse roadmapData from Prisma (stored as JSON)
   const data = roadmap.roadmapData || {};
   const {
-    roadmapTitle = "",
+    roadmapTitle = roadmap.field,
     description = "",
     duration = "",
     initialNodes = [],
     initialEdges = [],
+    completedNodeIds = [],
   } = data;
+
+  // Apply deterministic layered layout so even older saved roadmaps never overlap
+  const layoutNodes = autoLayoutRoadmap(initialNodes, initialEdges);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 md:h-[calc(100vh-4rem)]">
-      {/* Left column: Info (scrollable) */}
-      <div className="p-6 space-y-4 overflow-y-auto md:col-span-1 border-b md:border-b-0 md:border-r">
+      {/* Left column: Info */}
+      <div className="space-y-4 overflow-y-auto border-b p-6 md:col-span-1 md:border-b-0 md:border-r">
         <Link href="/roadmap">
           <Button variant="link" className="gap-2 pl-0">
             <ArrowLeft className="h-4 w-4" />
@@ -36,14 +40,25 @@ export default async function RoadmapPage({ params }) {
         </Link>
         <h1 className="text-3xl font-bold">{roadmapTitle}</h1>
         <p className="text-muted-foreground">{description}</p>
-        <span className="inline-block mt-2 px-4 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium">
-          Duration: {duration}
-        </span>
+        {duration && (
+          <span className="mt-2 inline-block rounded-full bg-primary/10 px-4 py-1 text-sm font-medium text-primary">
+            Duration: {duration}
+          </span>
+        )}
+        <p className="pt-2 text-xs text-muted-foreground">
+          Click any milestone node to inspect details and track your completion
+          progress.
+        </p>
       </div>
 
-      {/* Right column: Canvas */}
-      <div className="md:col-span-2 flex-1 overflow-hidden min-h-[60svh] md:min-h-0">
-        <RoadmapCanvas nodes={initialNodes} edges={initialEdges} />
+      {/* Right column: Interactive Auto-Layout Canvas */}
+      <div className="min-h-[60svh] flex-1 overflow-hidden md:col-span-2 md:min-h-0">
+        <RoadmapCanvas
+          roadmapId={roadmap.id}
+          nodes={layoutNodes}
+          edges={initialEdges}
+          initialCompleted={completedNodeIds}
+        />
       </div>
     </div>
   );

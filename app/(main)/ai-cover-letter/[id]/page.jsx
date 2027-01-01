@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { getCoverLetter } from "@/actions/cover-letter";
 import CoverLetterPreview from "../_components/cover-letter-preview";
@@ -7,7 +8,11 @@ import CoverLetterPreview from "../_components/cover-letter-preview";
 export default async function EditCoverLetterPage({ params }) {
   const { id } = await params;
   const coverLetter = await getCoverLetter(id);
-  
+
+  if (!coverLetter) {
+    notFound();
+  }
+
   return (
     <div className="container mx-auto py-6">
       <div className="flex flex-col space-y-2">
@@ -18,12 +23,17 @@ export default async function EditCoverLetterPage({ params }) {
           </Button>
         </Link>
 
-        <h1 className="text-6xl font-bold gradient-title mb-6">
-          {coverLetter?.jobTitle} at {coverLetter?.companyName}
+        <h1 className="text-4xl md:text-5xl font-bold gradient-title mb-2">
+          {coverLetter.jobTitle} at {coverLetter.companyName}
         </h1>
       </div>
 
-      <CoverLetterPreview content={coverLetter?.content} />
+      <CoverLetterPreview
+        coverLetterId={coverLetter.id}
+        content={coverLetter.content}
+        initialStatus={coverLetter.status}
+        fileName={`${coverLetter.companyName}-${coverLetter.jobTitle}-cover-letter`}
+      />
     </div>
   );
 }

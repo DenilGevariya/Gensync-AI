@@ -5,6 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { revalidatePath } from "next/cache";
 import { parseAIJson, roadmapSchema, sanitizeHttpUrl } from "@/lib/ai";
+import { autoLayoutRoadmap } from "@/lib/roadmap-layout";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({
@@ -64,9 +65,12 @@ Return response strictly in this valid JSON format (with double-quoted property 
     },
   }));
 
+  const layoutNodes = autoLayoutRoadmap(sanitizedNodes, parsed.initialEdges);
+
   return {
     ...parsed,
-    initialNodes: sanitizedNodes,
+    initialNodes: layoutNodes,
+    completedNodeIds: [],
   };
 };
 
@@ -141,6 +145,38 @@ export async function getUserRoadmap(id) {
       userId: user.id,
     },
   });
+}
+
+/**
+ * Persist completed milestone node IDs inside roadmapData JSON
+ */
+export async function updateRoadmapProgress(id, completedNodeIds) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+  const user = await db.user.findUnique({ where: { clerkUserId: userId } });
+  if (!user) throw new Error("User Not Found");
+
+  const existing = await db.roadmap.findUnique({
+    where: { id, userId: user.id },
+  });
+  if (!existing) throw new Error("Roadmap not found");
+
+  const safeIds = Array.isArray(completedNodeIds)
+    ? Array.from(new Set(completedNodeIds.filter((v) => typeof v === "string")))
+    : [];
+
+  const updated = await db.roadmap.update({
+    where: { id, userId: user.id },
+    data: {
+      roadmapData: {
+        ...(existing.roadmapData || {}),
+        completedNodeIds: safeIds,
+      },
+    },
+  });
+
+  revalidatePath(`/roadmap/${id}`);
+  return updated;
 }
 
 /**
