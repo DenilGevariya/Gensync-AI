@@ -3,6 +3,7 @@
 import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { industryInsightSchema, parseAIJson } from "@/lib/ai";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({
@@ -11,41 +12,28 @@ const model = genAI.getGenerativeModel({
 
 export const generateAIInsights = async (industry) => {
   const prompt = `
-          Analyze the current state of the ${industry} industry and provide insights in ONLY the following JSON format without any additional notes or explanations:
-          {
-            "salaryRanges": [
-              { "role": "string", "min": number, "max": number, "median": number, "location": "string" }
-            ],
-            "growthRate": number,
-            "demandLevel": "HIGH" | "MEDIUM" | "LOW",
-            "topSkills": ["skill1", "skill2"],
-            "marketOutlook": "POSITIVE" | "NEUTRAL" | "NEGATIVE",
-            "keyTrends": ["trend1", "trend2"],
-            "recommendedSkills": ["skill1", "skill2"]
-          }
-          
-          IMPORTANT: Return ONLY the JSON. No additional text, notes, or markdown formatting.
-          Include at least 5 common roles for salary ranges.
-          Growth rate should be a percentage.
-          Include at least 5 skills and trends.
-        `;
+Analyze the current state of the ${industry} industry and provide insights in ONLY the following JSON format without any additional notes or explanations:
+{
+  "salaryRanges": [
+    { "role": "string", "min": number, "max": number, "median": number, "location": "string" }
+  ],
+  "growthRate": number,
+  "demandLevel": "HIGH" | "MEDIUM" | "LOW",
+  "topSkills": ["skill1", "skill2"],
+  "marketOutlook": "POSITIVE" | "NEUTRAL" | "NEGATIVE",
+  "keyTrends": ["trend1", "trend2"],
+  "recommendedSkills": ["skill1", "skill2"]
+}
+
+IMPORTANT:
+- Return ONLY the JSON object. No markdown or extra text.
+- Include at least 5 common roles for salary ranges (annual USD numbers, e.g. 95000).
+- growthRate must be a percentage number (e.g. 12.5 for 12.5%).
+- Include at least 5 skills and trends.
+`;
+
   const result = await model.generateContent(prompt);
-  const response = result.response;
-  const text = response.text();
-  const cleanedText = text.replace(/```(?:json)?\n?/g, "").replace(/```/g, "").trim();
-  const parsed = JSON.parse(cleanedText);
-
-  const validDemand = ["HIGH", "MEDIUM", "LOW"];
-  const validOutlook = ["POSITIVE", "NEUTRAL", "NEGATIVE"];
-
-  const demandLevel = String(parsed.demandLevel || "").toUpperCase();
-  const marketOutlook = String(parsed.marketOutlook || "").toUpperCase();
-
-  return {
-    ...parsed,
-    demandLevel: validDemand.includes(demandLevel) ? demandLevel : "MEDIUM",
-    marketOutlook: validOutlook.includes(marketOutlook) ? marketOutlook : "NEUTRAL",
-  };
+  return parseAIJson(result.response.text(), industryInsightSchema);
 };
 
 export async function getIndustryInsights() {
@@ -54,27 +42,22 @@ export async function getIndustryInsights() {
 
   const user = await db.user.findUnique({
     where: { clerkUserId: userId },
-    include: {
-      industryInsight: true,
-    },
+    include: { industryInsight: true },
   });
 
   if (!user) throw new Error("User not found");
   if (!user.industry) throw new Error("Please complete onboarding first");
 
-  // If no insights exist, generate them
   if (!user.industryInsight) {
     const insights = await generateAIInsights(user.industry);
 
-    const industryInsight = await db.industryInsight.create({
+    return await db.industryInsight.create({
       data: {
         industry: user.industry,
         ...insights,
         nextUpdate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
     });
-
-    return industryInsight;
   }
 
   return user.industryInsight;

@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
 import { generateAIInsights } from "./dashboard";
 
 export async function updateUser(data) {
@@ -64,6 +65,9 @@ export async function updateUser(data) {
       }
     );
 
+    revalidatePath("/dashboard");
+    revalidatePath("/onboarding");
+    revalidatePath("/interview");
     return { success: true, ...result };
   } catch (error) {
     console.error("Error updating user and industry:", error.message);

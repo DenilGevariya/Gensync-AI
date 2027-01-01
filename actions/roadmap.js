@@ -4,6 +4,7 @@ import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { revalidatePath } from "next/cache";
+import { parseAIJson, roadmapSchema, sanitizeHttpUrl } from "@/lib/ai";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({
@@ -52,15 +53,21 @@ Return response strictly in this valid JSON format (with double-quoted property 
   `;
 
   const result = await model.generateContent(prompt);
-  const text = result.response.text();
-  let cleanedText = text.replace(/```(?:json)?\n?/g, "").replace(/```/g, "").trim();
-  const jsonStart = cleanedText.indexOf("{");
-  const jsonEnd = cleanedText.lastIndexOf("}") + 1;
-  if (jsonStart !== -1 && jsonEnd > jsonStart) {
-    cleanedText = cleanedText.substring(jsonStart, jsonEnd);
-  }
+  const parsed = parseAIJson(result.response.text(), roadmapSchema);
 
-  return JSON.parse(cleanedText);
+  // Sanitize AI-generated external URLs (allow only http/https)
+  const sanitizedNodes = parsed.initialNodes.map((node) => ({
+    ...node,
+    data: {
+      ...node.data,
+      link: sanitizeHttpUrl(node.data.link) || null,
+    },
+  }));
+
+  return {
+    ...parsed,
+    initialNodes: sanitizedNodes,
+  };
 };
 
 /**

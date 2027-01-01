@@ -27,10 +27,22 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { deleteRoadmap } from "@/actions/roadmap";
 import { deleteResumeAnalysis } from "@/actions/analyzeresume";
 import { deleteCoverLetter } from "@/actions/cover-letter";
 import { deleteResume } from "@/actions/resume";
+import { deleteAssessment } from "@/actions/interview";
 
 export default function HistoryView({ history }) {
   const router = useRouter();
@@ -101,7 +113,7 @@ export default function HistoryView({ history }) {
       description: qItem.improvementTip || "",
       date: qItem.createdAt,
       href: "/interview",
-      canDelete: false,
+      canDelete: true,
     }));
 
     const all = [
@@ -140,6 +152,7 @@ export default function HistoryView({ history }) {
       else if (item.type === "analysis") await deleteResumeAnalysis(item.id);
       else if (item.type === "cover-letter") await deleteCoverLetter(item.id);
       else if (item.type === "resume") await deleteResume(item.id);
+      else if (item.type === "interview") await deleteAssessment(item.id);
       toast.success(`${item.typeLabel} deleted`);
       router.refresh();
     } catch (error) {
@@ -205,19 +218,38 @@ export default function HistoryView({ history }) {
                     </Button>
                   </Link>
                   {item.canDelete && (
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      title="Delete"
-                      disabled={deletingKey === `${item.type}-${item.id}`}
-                      onClick={() => handleDelete(item)}
-                    >
-                      {deletingKey === `${item.type}-${item.id}` ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-4 w-4" />
-                      )}
-                    </Button>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          title="Delete"
+                          disabled={deletingKey === `${item.type}-${item.id}`}
+                        >
+                          {deletingKey === `${item.type}-${item.id}` ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>
+                            Delete {item.typeLabel}?
+                          </AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will permanently delete &ldquo;{item.title}&rdquo;. This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => handleDelete(item)}>
+                            Delete
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   )}
                 </div>
               </div>

@@ -57,19 +57,9 @@ export default function Quiz() {
     }
   };
 
-  const calculateScore = () => {
-    let correct = 0;
-    answers.forEach((answer, index) => {
-      if (answer === quizData[index].correctAnswer) {
-        correct++;
-      }
-    });
-    return (correct / quizData.length) * 100;
-  };
-
   const finishQuiz = async () => {
-    const score = calculateScore();
-    const res = await saveQuizResultFn(quizData, answers, score);
+    // Score is recomputed authoritatively on the server
+    const res = await saveQuizResultFn(quizData, answers);
     if (res) {
       toast.success("Quiz completed!");
     }
@@ -147,12 +137,22 @@ export default function Quiz() {
         <RadioGroup
           onValueChange={handleAnswer}
           value={answers[currentQuestion] ?? ""}
+          disabled={showExplanation}
           className="space-y-2"
         >
           {question.options.map((option, index) => (
             <div key={index} className="flex items-center space-x-2">
-              <RadioGroupItem value={option} id={`option-${index}`} />
-              <Label htmlFor={`option-${index}`}>{option}</Label>
+              <RadioGroupItem
+                value={option}
+                id={`option-${index}`}
+                disabled={showExplanation}
+              />
+              <Label
+                htmlFor={`option-${index}`}
+                className={showExplanation ? "cursor-not-allowed opacity-80" : "cursor-pointer"}
+              >
+                {option}
+              </Label>
             </div>
           ))}
         </RadioGroup>

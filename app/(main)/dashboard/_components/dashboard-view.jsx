@@ -79,10 +79,18 @@ const DashboardView = ({ insights }) => {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {insights.growthRate.toFixed(1)}%
-            </div>
-            <Progress value={insights.growthRate} className="mt-2" />
+            {(() => {
+              const rawGrowth = Number(insights.growthRate) || 0;
+              // Normalize decimal (e.g. 0.12) vs percentage (e.g. 12)
+              const pct = Math.abs(rawGrowth) > 0 && Math.abs(rawGrowth) < 1 ? rawGrowth * 100 : rawGrowth;
+              const barValue = Math.max(0, Math.min(100, pct));
+              return (
+                <>
+                  <div className="text-2xl font-bold">{pct.toFixed(1)}%</div>
+                  <Progress value={barValue} className="mt-2" />
+                </>
+              );
+            })()}
           </CardContent>
         </Card>
 

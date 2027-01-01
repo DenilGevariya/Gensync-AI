@@ -25,9 +25,9 @@ export default async function RoadmapPage({ params }) {
   } = data;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 h-screen">
+    <div className="grid grid-cols-1 md:grid-cols-3 md:h-[calc(100vh-4rem)]">
       {/* Left column: Info (scrollable) */}
-      <div className="p-6 space-y-4 overflow-y-auto md:col-span-1 border-r">
+      <div className="p-6 space-y-4 overflow-y-auto md:col-span-1 border-b md:border-b-0 md:border-r">
         <Link href="/roadmap">
           <Button variant="link" className="gap-2 pl-0">
             <ArrowLeft className="h-4 w-4" />
@@ -42,7 +42,7 @@ export default async function RoadmapPage({ params }) {
       </div>
 
       {/* Right column: Canvas */}
-      <div className="md:col-span-2 flex-1 overflow-hidden">
+      <div className="md:col-span-2 flex-1 overflow-hidden min-h-[60svh] md:min-h-0">
         <RoadmapCanvas nodes={initialNodes} edges={initialEdges} />
       </div>
     </div>

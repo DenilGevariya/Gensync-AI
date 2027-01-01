@@ -3,6 +3,7 @@
 import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { revalidatePath } from "next/cache";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
@@ -23,10 +24,10 @@ export async function generateCoverLetter(data) {
   }.
     
     About the candidate:
-    - Industry: ${user.industry}
-    - Years of Experience: ${user.experience}
-    - Skills: ${user.skills?.join(", ")}
-    - Professional Background: ${user.bio}
+    - Industry: ${user.industry || "General"}
+    - Years of Experience: ${user.experience ?? "Not specified"}
+    - Skills: ${user.skills?.length ? user.skills.join(", ") : "Not specified"}
+    - Professional Background: ${user.bio || "Not specified"}
     
     Job Description:
     ${data.jobDescription}
@@ -58,6 +59,8 @@ export async function generateCoverLetter(data) {
       },
     });
 
+    revalidatePath("/ai-cover-letter");
+    revalidatePath("/history");
     return coverLetter;
   } catch (error) {
     console.error("Error generating cover letter:", error.message);
@@ -113,10 +116,14 @@ export async function deleteCoverLetter(id) {
 
   if (!user) throw new Error("User not found");
 
-  return await db.coverLetter.delete({
+  const deleted = await db.coverLetter.delete({
     where: {
       id,
       userId: user.id,
     },
   });
+
+  revalidatePath("/ai-cover-letter");
+  revalidatePath("/history");
+  return deleted;
 }

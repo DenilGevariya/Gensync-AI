@@ -1,39 +1,48 @@
 "use server";
+
 import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { revalidatePath } from "next/cache";
-import { writeFile, mkdir } from 'fs/promises';
-import { join } from 'path';
-import { existsSync } from 'fs';
+import { parseAIJson, resumeAnalysisResultSchema } from "@/lib/ai";
+
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({
   model: "gemini-2.5-flash",
 });
+
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
+const MIN_EXTRACTED_CHARS = 80;
+
+function isValidPdfBuffer(buffer) {
+  if (!buffer || buffer.length < 5) return false;
+  // Standard PDF files begin with "%PDF-" (25 50 44 46 2D)
+  return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+}
+
 // Enhanced PDF text extraction
 async function extractTextFromPDF(buffer) {
   let resumeText = "";
-  let method = "";
-  console.log("Starting PDF extraction...");
+  let method = "failed";
+
   // Method 1: pdf-parse (import lib directly to avoid index.js test-file read bug)
   try {
     const pdf = (await import("pdf-parse/lib/pdf-parse.js")).default;
-    const pdfData = await pdf(buffer, {
-      max: 0, // Extract all pages
-    });
+    const pdfData = await pdf(buffer, { max: 0 });
     resumeText = pdfData.text?.trim() || "";
     method = "pdf-parse";
-    console.log("PDF-parse successful. Text length:", resumeText.length);
   } catch (pdfParseError) {
-    console.log("PDF-parse failed:", pdfParseError.message);
+    console.warn("pdf-parse failed, trying pdf2json:", pdfParseError.message);
     // Method 2: pdf2json (fallback)
     try {
-      console.log("Trying pdf2json fallback...");
-      const PDFParser = (await import('pdf2json')).default;
+      const PDFParser = (await import("pdf2json")).default;
       resumeText = await new Promise((resolve, reject) => {
         const pdfParser = new PDFParser(null, 1);
-        let timeoutHandle;
-        pdfParser.on("pdfParser_dataError", (errData) => {
+        const timeoutHandle = setTimeout(() => {
+          reject(new Error("PDF parsing timeout"));
+        }, 15000);
+
+        pdfParser.on("pdfParser_dataError", () => {
           clearTimeout(timeoutHandle);
           reject(new Error("PDF2JSON parsing failed"));
         });
@@ -41,46 +50,33 @@ async function extractTextFromPDF(buffer) {
           clearTimeout(timeoutHandle);
           try {
             let extractedText = "";
-            
-            if (pdfData?.Pages && Array.isArray(pdfData.Pages)) {
-              pdfData.Pages.forEach((page) => {
-                if (page.Texts && Array.isArray(page.Texts)) {
-                  page.Texts.forEach(textItem => {
-                    if (textItem.R && Array.isArray(textItem.R)) {
-                      textItem.R.forEach(textRun => {
-                        if (textRun.T) {
-                          try {
-                            extractedText += decodeURIComponent(textRun.T) + " ";
-                          } catch (decodeError) {
-                            extractedText += textRun.T + " ";
-                          }
-                        }
-                      });
+            if (Array.isArray(pdfData?.Pages)) {
+              for (const page of pdfData.Pages) {
+                for (const textItem of page.Texts || []) {
+                  for (const textRun of textItem.R || []) {
+                    if (textRun.T) {
+                      try {
+                        extractedText += decodeURIComponent(textRun.T) + " ";
+                      } catch {
+                        extractedText += textRun.T + " ";
+                      }
                     }
-                  });
+                  }
                 }
                 extractedText += "\n";
-              });
+              }
             }
-            
             resolve(extractedText.trim());
           } catch (parseError) {
             reject(parseError);
           }
         });
-        
-        timeoutHandle = setTimeout(() => {
-          reject(new Error("PDF parsing timeout"));
-        }, 15000);
-        
+
         pdfParser.parseBuffer(buffer);
       });
-      
       method = "pdf2json";
-      console.log("PDF2JSON successful. Length:", resumeText.length);
-      
     } catch (pdf2jsonError) {
-      console.log("PDF2JSON also failed:", pdf2jsonError.message);
+      console.warn("pdf2json also failed:", pdf2jsonError.message);
       method = "failed";
     }
   }
@@ -97,58 +93,51 @@ export async function analyzeResume(formData) {
   });
   if (!user) throw new Error("User not found");
 
+  const companyName = String(formData.get("companyName") || "").trim();
+  const jobTitle = String(formData.get("jobTitle") || "").trim();
+  const jobDescription = String(formData.get("jobDescription") || "").trim();
+  const resumeFile = formData.get("resumeFile");
+
+  if (!companyName || !jobTitle || !jobDescription) {
+    throw new Error("Please fill in company name, job title, and job description");
+  }
+
+  if (!resumeFile || typeof resumeFile === "string" || resumeFile.size === 0) {
+    throw new Error("Please upload a PDF resume file");
+  }
+
+  if (resumeFile.size > MAX_PDF_BYTES) {
+    throw new Error("Resume file must be smaller than 5 MB");
+  }
+
+  const originalName = String(resumeFile.name || "resume.pdf").toLowerCase();
+  if (!originalName.endsWith(".pdf")) {
+    throw new Error("Only PDF files are supported");
+  }
+
+  const bytes = await resumeFile.arrayBuffer();
+  const buffer = Buffer.from(bytes);
+
+  if (!isValidPdfBuffer(buffer)) {
+    throw new Error("Invalid PDF file. Please upload a valid, non-corrupted PDF.");
+  }
+
+  const { text: resumeText, method } = await extractTextFromPDF(buffer);
+
+  if (resumeText.length < MIN_EXTRACTED_CHARS) {
+    throw new Error(
+      "Could not read enough text from this PDF. It may be scanned or image-based — please export a text-based PDF and try again."
+    );
+  }
+
+  // Never write private resumes into /public (which would expose them without auth).
+  const safeRefName = originalName
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+  const resumeUrl = `parsed://${safeRefName || "resume.pdf"}`;
+
   try {
-    const companyName = formData.get('companyName');
-    const jobTitle = formData.get('jobTitle');
-    const jobDescription = formData.get('jobDescription');
-    const resumeFile = formData.get('resumeFile');
-
-    console.log("=== RESUME ANALYSIS START ===");
-    console.log("File details:", {
-      name: resumeFile?.name,
-      size: resumeFile?.size,
-      type: resumeFile?.type
-    });
-
-    if (!companyName || !jobTitle || !jobDescription) {
-      throw new Error("Please fill in company name, job title, and job description");
-    }
-
-    if (!resumeFile || resumeFile.size === 0) {
-      throw new Error("Please upload a resume file");
-    }
-
-    // Read file buffer
-    const bytes = await resumeFile.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-
-    const timestamp = Date.now();
-    const filename = `resume_${userId}_${timestamp}.pdf`;
-
-    // Save file locally when filesystem is writable (skip gracefully on read-only serverless fs)
-    let resumeUrl = `/uploads/${filename}`;
-    try {
-      const uploadsDir = join(process.cwd(), "public", "uploads");
-      if (!existsSync(uploadsDir)) {
-        await mkdir(uploadsDir, { recursive: true });
-      }
-      const filepath = join(uploadsDir, filename);
-      await writeFile(filepath, buffer);
-    } catch (fsError) {
-      console.warn("Skipping local upload write:", fsError.message);
-      resumeUrl = `memory://${filename}`;
-    }
-
-    // Extract text
-    const { text: resumeText, method } = await extractTextFromPDF(buffer);
-    
-    console.log("Extraction results:", {
-      method,
-      textLength: resumeText.length,
-      preview: resumeText.substring(0, 200) + "..."
-    });
-
-    // Generate analysis with unified prompt
     const analysis = await generateUnifiedAnalysis(
       resumeText,
       jobDescription,
@@ -157,7 +146,6 @@ export async function analyzeResume(formData) {
       method
     );
 
-    // Save to database
     const resumeAnalysis = await db.resumeAnalysis.create({
       data: {
         userId: user.id,
@@ -166,7 +154,7 @@ export async function analyzeResume(formData) {
         jobDescription,
         resumeUrl,
         atsScore: analysis.atsScore,
-        analysis: analysis,
+        analysis,
       },
     });
 
@@ -174,146 +162,74 @@ export async function analyzeResume(formData) {
     revalidatePath("/history");
 
     return { success: true, id: resumeAnalysis.id };
-
   } catch (error) {
     console.error("Resume analysis error:", error);
-    throw new Error("Failed to analyze resume: " + error.message);
+    throw new Error(error.message || "Failed to analyze resume");
   }
 }
 
-// UNIFIED ANALYSIS FUNCTION
-async function generateUnifiedAnalysis(resumeText, jobDescription, jobTitle, companyName, extractionMethod) {
-  console.log("Starting unified AI analysis...");
-  
-  // Single comprehensive prompt that handles all cases
+async function generateUnifiedAnalysis(
+  resumeText,
+  jobDescription,
+  jobTitle,
+  companyName,
+  extractionMethod
+) {
   const prompt = `
-You are an expert ATS resume analyzer. Analyze the provided resume content against the job requirements and provide comprehensive insights.
+You are an expert ATS resume analyzer. Compare the candidate's resume strictly against the job description and return an objective, actionable JSON evaluation.
 
 RESUME CONTENT:
-${resumeText}
+${resumeText.slice(0, 14000)}
 
 EXTRACTION METHOD: ${extractionMethod}
 
 JOB DETAILS:
 Company: ${companyName}
 Position: ${jobTitle}
-Job Description: ${(jobDescription || "").substring(0, 4000)}
+Job Description: ${jobDescription.slice(0, 5000)}
 
-INSTRUCTIONS:
-1.  perform detailed analysis comparing resume against job requirements
-2. If resume content is limited or poor quality, focus on job requirements analysis and provide optimization guidance
-3. Always extract keywords from the job description for missing keywords section
-4. Generate realistic and helpful recommendations regardless of resume text quality
-5. Provide actionable insights that help improve the application
-
-Provide analysis in this exact JSON format:
-
+Return ONLY valid JSON matching this exact structure (no markdown, no explanation):
 {
-  "summary": "Write a 2-3 sentence analysis. If resume text is available, compare it to job requirements. If not available, focus on job requirements and what an ideal resume should contain for this role.",
-  "atsScore": [Provide realistic score: 60-95 if good resume content available, 45-65 if limited content, based on apparent fit],
-  "strengths": [
-    "List actual strengths found in resume related to the job",
-    "List general strengths of applying to this role",
-    "Include 3-4 relevant points based on available information"
-  ],
-  "weaknesses": [
-    "If resume available: Specific gaps between resume and job requirements", 
-    "If limited content: Areas that need attention for this role",
-    "Include 2-3 actionable areas for improvement"
-  ],
+  "summary": "2-3 concise sentences evaluating exact fit between the resume and the role.",
+  "atsScore": 0-100 number grounded strictly in keyword coverage, relevant experience, and measurable impact,
+  "strengths": ["3-4 specific strengths drawn directly from the resume"],
+  "weaknesses": ["2-4 specific gaps between the resume and the job description"],
   "keywordMatches": {
-    "matched": [
-      "If resume available: List keywords found in both resume and job description",
-    ],
-    "missing": [
-      "ALWAYS extract 6-10 key technical skills and requirements from the job description",
-      "Include programming languages, frameworks, tools, methodologies, certifications",
-      "Add soft skills and experience levels mentioned in job posting"
-    ]
+    "matched": ["keywords present in both resume and job description"],
+    "missing": ["6-10 important keywords/skills from the job description missing from the resume"]
   },
-  "suggestions": [
-    "Provide 5-6 specific, actionable recommendations",
-    "If resume available: Specific improvements based on gaps found",
-    "If resume limited: General optimization advice for this role",
-    "Include advice on keywords, formatting, content, achievements",
-    "Make suggestions specific to the ${jobTitle} role and ${companyName}"
-  ],
+  "suggestions": ["5-6 concrete, role-specific rewrite or content improvements"],
   "skillsAnalysis": {
-    "present": [
-      "If resume available: List 6-10 technical and professional skills found in resume",
-    ],
-    "recommended": [
-      "ALWAYS extract 8-12 key skills from the job description",
-      "Include technical requirements, tools, frameworks, methodologies",
-      "Add certifications and qualifications mentioned in job posting"
-    ]
+    "present": ["6-10 skills evidenced in the resume"],
+    "recommended": ["8-12 skills requested by the job description"]
   }
 }
+`;
 
-IMPORTANT: 
-- Always populate "missing" keywords and "recommended" skills from the job description regardless of resume quality
-- Make the analysis helpful and actionable
-- Be realistic about scores and assessments
-- Focus on what will help the candidate succeed
-- Return ONLY the JSON object, no other text
-
-JSON Response:`;
-
-  console.log("Sending unified prompt to AI...");
   const result = await model.generateContent(prompt);
-  const response = result.response;
-  const text = response.text();
+  const parsed = parseAIJson(result.response.text(), resumeAnalysisResultSchema);
 
-  console.log("AI response received, length:", text.length);
-
-  // Parse JSON response
-  let cleanedText = text
-    .replace(/```(?:json)?\n?/g, "")
-    .replace(/```/g, "")
-    .trim();
-  const jsonStart = cleanedText.indexOf("{");
-  const jsonEnd = cleanedText.lastIndexOf("}") + 1;
-
-  if (jsonStart !== -1 && jsonEnd > jsonStart) {
-    cleanedText = cleanedText.substring(jsonStart, jsonEnd);
-  }
-
-  const parsedAnalysis = JSON.parse(cleanedText);
-
-  // Validate and ensure data quality
-  const validatedAnalysis = {
-    summary: parsedAnalysis.summary || `Analysis completed for ${jobTitle} position at ${companyName}`,
-    atsScore: Math.max(0, Math.min(100, parsedAnalysis.atsScore || 50)),
-    strengths: Array.isArray(parsedAnalysis.strengths) ? parsedAnalysis.strengths.filter(s => s && s.length > 5) : [],
-    weaknesses: Array.isArray(parsedAnalysis.weaknesses) ? parsedAnalysis.weaknesses.filter(w => w && w.length > 5) : [],
+  return {
+    summary:
+      parsed.summary ||
+      `Analysis completed for ${jobTitle} position at ${companyName}.`,
+    atsScore: Math.max(0, Math.min(100, Math.round(parsed.atsScore ?? 50))),
+    strengths: parsed.strengths.filter((s) => s && s.trim().length > 3),
+    weaknesses: parsed.weaknesses.filter((w) => w && w.trim().length > 3),
     keywordMatches: {
-      matched: Array.isArray(parsedAnalysis.keywordMatches?.matched) ? 
-        parsedAnalysis.keywordMatches.matched.filter(k => k && k.length > 2) : [],
-      missing: Array.isArray(parsedAnalysis.keywordMatches?.missing) ? 
-        parsedAnalysis.keywordMatches.missing.filter(k => k && k.length > 2) : []
+      matched: parsed.keywordMatches.matched.filter((k) => k && k.trim().length > 1),
+      missing: parsed.keywordMatches.missing.filter((k) => k && k.trim().length > 1),
     },
-    suggestions: Array.isArray(parsedAnalysis.suggestions) ? 
-      parsedAnalysis.suggestions.filter(s => s && s.length > 10) : [],
+    suggestions: parsed.suggestions.filter((s) => s && s.trim().length > 8),
     skillsAnalysis: {
-      present: Array.isArray(parsedAnalysis.skillsAnalysis?.present) ? 
-        parsedAnalysis.skillsAnalysis.present.filter(s => s && s.length > 2) : [],
-      recommended: Array.isArray(parsedAnalysis.skillsAnalysis?.recommended) ? 
-        parsedAnalysis.skillsAnalysis.recommended.filter(s => s && s.length > 2) : []
-    }
+      present: parsed.skillsAnalysis.present.filter((s) => s && s.trim().length > 1),
+      recommended: parsed.skillsAnalysis.recommended.filter(
+        (s) => s && s.trim().length > 1
+      ),
+    },
   };
-
-  console.log("Analysis completed successfully:", {
-    atsScore: validatedAnalysis.atsScore,
-    strengthsCount: validatedAnalysis.strengths.length,
-    weaknessesCount: validatedAnalysis.weaknesses.length,
-    matchedKeywords: validatedAnalysis.keywordMatches.matched.length,
-    missingKeywords: validatedAnalysis.keywordMatches.missing.length
-  });
-
-  return validatedAnalysis;
 }
 
-// Get all user's resume analyses
 export async function getUserResumeAnalyses() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
@@ -329,7 +245,6 @@ export async function getUserResumeAnalyses() {
   });
 }
 
-// Get a single resume analysis owned by the current user
 export async function getResumeAnalysis(id) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
@@ -340,14 +255,10 @@ export async function getResumeAnalysis(id) {
   if (!user) throw new Error("User not found");
 
   return await db.resumeAnalysis.findUnique({
-    where: {
-      id,
-      userId: user.id,
-    },
+    where: { id, userId: user.id },
   });
 }
 
-// Delete a resume analysis owned by the current user
 export async function deleteResumeAnalysis(id) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
@@ -358,10 +269,7 @@ export async function deleteResumeAnalysis(id) {
   if (!user) throw new Error("User not found");
 
   const deleted = await db.resumeAnalysis.delete({
-    where: {
-      id,
-      userId: user.id,
-    },
+    where: { id, userId: user.id },
   });
 
   revalidatePath("/resume-analyzer/dashboard");
@@ -369,5 +277,3 @@ export async function deleteResumeAnalysis(id) {
 
   return deleted;
 }
-
-

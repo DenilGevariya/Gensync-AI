@@ -10,6 +10,7 @@ import {
   Edit,
   Loader2,
   Monitor,
+  RefreshCw,
   Save,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -39,6 +40,9 @@ export default function ResumeBuilder({
     initialContent && !initialFormData ? "preview" : "edit"
   );
   const [previewContent, setPreviewContent] = useState(initialContent || "");
+  const [hasCustomMarkdown, setHasCustomMarkdown] = useState(
+    Boolean(initialContent && !initialFormData)
+  );
   const { user } = useUser();
   const { resolvedTheme } = useTheme();
   const [resumeMode, setResumeMode] = useState("preview");
@@ -71,38 +75,42 @@ export default function ResumeBuilder({
   const formValues = watch();
   const serializedFormValues = JSON.stringify(formValues);
 
+  const buildMarkdownFromForm = (values) => {
+    const { contactInfo, summary, skills, experience, education, projects } =
+      values;
+    const parts = [];
+    if (contactInfo?.email) parts.push(`📧 ${contactInfo.email}`);
+    if (contactInfo?.mobile) parts.push(`📱 ${contactInfo.mobile}`);
+    if (contactInfo?.linkedin)
+      parts.push(`💼 [LinkedIn](${contactInfo.linkedin})`);
+    if (contactInfo?.twitter)
+      parts.push(`🐦 [Twitter](${contactInfo.twitter})`);
+
+    const contactMarkdown =
+      parts.length > 0
+        ? `## <div align="center">${user?.fullName || ""}</div>\n\n<div align="center">\n\n${parts.join(" | ")}\n\n</div>`
+        : "";
+
+    return [
+      contactMarkdown,
+      summary && `## Professional Summary\n\n${summary}`,
+      skills && `## Skills\n\n${skills}`,
+      entriesToMarkdown(experience, "Work Experience"),
+      entriesToMarkdown(education, "Education"),
+      entriesToMarkdown(projects, "Projects"),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  };
+
   useEffect(() => {
-    if (activeTab === "edit") {
-      const { contactInfo, summary, skills, experience, education, projects } =
-        formValues;
-      const parts = [];
-      if (contactInfo?.email) parts.push(`📧 ${contactInfo.email}`);
-      if (contactInfo?.mobile) parts.push(`📱 ${contactInfo.mobile}`);
-      if (contactInfo?.linkedin)
-        parts.push(`💼 [LinkedIn](${contactInfo.linkedin})`);
-      if (contactInfo?.twitter)
-        parts.push(`🐦 [Twitter](${contactInfo.twitter})`);
-
-      const contactMarkdown =
-        parts.length > 0
-          ? `## <div align="center">${user?.fullName || ""}</div>\n\n<div align="center">\n\n${parts.join(" | ")}\n\n</div>`
-          : "";
-
-      const newContent = [
-        contactMarkdown,
-        summary && `## Professional Summary\n\n${summary}`,
-        skills && `## Skills\n\n${skills}`,
-        entriesToMarkdown(experience, "Work Experience"),
-        entriesToMarkdown(education, "Education"),
-        entriesToMarkdown(projects, "Projects"),
-      ]
-        .filter(Boolean)
-        .join("\n\n");
-
+    // Do NOT silently overwrite user's custom markdown edits
+    if (activeTab === "edit" && !hasCustomMarkdown) {
+      const newContent = buildMarkdownFromForm(formValues);
       setPreviewContent(newContent || initialContent || "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serializedFormValues, activeTab, initialContent, user?.fullName]);
+  }, [serializedFormValues, activeTab, initialContent, user?.fullName, hasCustomMarkdown]);
 
   useEffect(() => {
     if (saveResult && !isSaving) {
@@ -172,10 +180,17 @@ export default function ResumeBuilder({
         toast.error("Resume content cannot be empty");
         return;
       }
-      persistResume(initialFormData || getValues());
+      persistResume(getValues());
       return;
     }
     handleSubmit(onSubmit)();
+  };
+
+  const handleResetMarkdownFromForm = () => {
+    const regenerated = buildMarkdownFromForm(getValues());
+    setPreviewContent(regenerated);
+    setHasCustomMarkdown(false);
+    toast.success("Markdown synced from form");
   };
 
   return (
@@ -408,45 +423,66 @@ export default function ResumeBuilder({
 
         <TabsContent value="preview">
           {activeTab === "preview" && (
-            <Button
-              variant="link"
-              type="button"
-              className="mb-2"
-              onClick={() =>
-                setResumeMode(resumeMode === "preview" ? "edit" : "preview")
-              }
-            >
-              {resumeMode === "preview" ? (
-                <>
-                  <Edit className="h-4 w-4" />
-                  Edit Resume
-                </>
-              ) : (
-                <>
-                  <Monitor className="h-4 w-4" />
-                  Show Preview
-                </>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Button
+                variant="link"
+                type="button"
+                className="pl-0"
+                onClick={() =>
+                  setResumeMode(resumeMode === "preview" ? "edit" : "preview")
+                }
+              >
+                {resumeMode === "preview" ? (
+                  <>
+                    <Edit className="h-4 w-4" />
+                    Edit Resume
+                  </>
+                ) : (
+                  <>
+                    <Monitor className="h-4 w-4" />
+                    Show Preview
+                  </>
+                )}
+              </Button>
+              {hasCustomMarkdown && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onClick={handleResetMarkdownFromForm}
+                >
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                  Sync from Form
+                </Button>
               )}
-            </Button>
+            </div>
           )}
 
-          {activeTab === "preview" && resumeMode !== "preview" && (
-            <div className="flex p-3 gap-2 items-center border-2 border-yellow-600 text-yellow-600 rounded mb-2">
-              <AlertTriangle className="h-5 w-5" />
+          {activeTab === "preview" && hasCustomMarkdown && (
+            <div className="mb-2 flex items-center gap-2 rounded border border-yellow-600/60 bg-yellow-500/10 p-3 text-yellow-700 dark:text-yellow-400">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
               <span className="text-sm">
-                You will lose edited markdown if you update the form data.
+                Custom markdown edits are preserved. Click &ldquo;Sync from Form&rdquo; anytime to overwrite from form fields.
               </span>
             </div>
           )}
           <div className="border rounded-lg">
             <MDEditor
               value={previewContent}
-              onChange={(val) => setPreviewContent(val || "")}
+              onChange={(val) => {
+                setPreviewContent(val || "");
+                setHasCustomMarkdown(true);
+              }}
               height={800}
               preview={resumeMode}
             />
           </div>
-          <div className="hidden">
+          {/* Render offscreen (not display:none) so html2canvas reliably captures the PDF */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed left-[-9999px] top-0 w-[210mm] bg-white p-8 text-black"
+            data-color-mode="light"
+          >
             <div id="resume-pdf">
               <MDEditor.Markdown
                 source={previewContent}

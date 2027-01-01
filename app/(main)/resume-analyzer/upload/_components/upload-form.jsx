@@ -117,7 +117,7 @@ const UploadForm = () => {
       }
     } catch (error) {
       console.error("Analysis error:", error);
-      toast.error("Failed to analyze resume. Please try again.");
+      toast.error(error.message || "Failed to analyze resume. Please try again.");
     } finally {
       setIsLoading(false);
     }

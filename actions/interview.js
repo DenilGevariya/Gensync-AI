@@ -3,6 +3,8 @@
 import { db } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { revalidatePath } from "next/cache";
+import { parseAIJson, quizSchema } from "@/lib/ai";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
@@ -16,40 +18,40 @@ export async function generateQuiz() {
     select: {
       industry: true,
       skills: true,
+      experience: true,
     },
   });
 
   if (!user) throw new Error("User not found");
+  if (!user.industry) {
+    throw new Error("Please complete onboarding to generate a tailored quiz.");
+  }
 
   const prompt = `
-    Generate 10 technical interview questions for a ${
-      user.industry
-    } professional${
-    user.skills?.length ? ` with expertise in ${user.skills.join(", ")}` : ""
-  }.
-    
-    Each question should be multiple choice with 4 options.
-    
-    Return the response in this JSON format only, no additional text:
+Generate 10 technical interview questions for a ${user.industry} professional${
+    user.experience !== null && user.experience !== undefined
+      ? ` with ${user.experience} years of experience`
+      : ""
+  }${user.skills?.length ? ` specializing in ${user.skills.join(", ")}` : ""}.
+
+Each question must be multiple choice with exactly 4 options. The "correctAnswer" must match one of the options verbatim.
+
+Return ONLY valid JSON in this format (no markdown, no extra text):
+{
+  "questions": [
     {
-      "questions": [
-        {
-          "question": "string",
-          "options": ["string", "string", "string", "string"],
-          "correctAnswer": "string",
-          "explanation": "string"
-        }
-      ]
+      "question": "string",
+      "options": ["string", "string", "string", "string"],
+      "correctAnswer": "string",
+      "explanation": "string"
     }
-  `;
+  ]
+}
+`;
 
   try {
     const result = await model.generateContent(prompt);
-    const response = result.response;
-    const text = response.text();
-    const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
-    const quiz = JSON.parse(cleanedText);
-
+    const quiz = parseAIJson(result.response.text(), quizSchema);
     return quiz.questions;
   } catch (error) {
     console.error("Error generating quiz:", error);
@@ -57,7 +59,7 @@ export async function generateQuiz() {
   }
 }
 
-export async function saveQuizResult(questions, answers, score) {
+export async function saveQuizResult(questions, answers) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
@@ -67,18 +69,29 @@ export async function saveQuizResult(questions, answers, score) {
 
   if (!user) throw new Error("User not found");
 
-  const questionResults = questions.map((q, index) => ({
-    question: q.question,
-    answer: q.correctAnswer,
-    userAnswer: answers[index],
-    isCorrect: q.correctAnswer === answers[index],
-    explanation: q.explanation,
-  }));
+  if (!Array.isArray(questions) || questions.length === 0) {
+    throw new Error("Invalid quiz submission");
+  }
 
-  // Get wrong answers
+  const safeAnswers = Array.isArray(answers) ? answers : [];
+
+  // Recompute score authoritatively on the server (never trust client-sent score)
+  const questionResults = questions.map((q, index) => {
+    const userAnswer = safeAnswers[index] ?? null;
+    return {
+      question: q.question,
+      answer: q.correctAnswer,
+      userAnswer,
+      isCorrect: q.correctAnswer === userAnswer,
+      explanation: q.explanation || "",
+    };
+  });
+
+  const correctCount = questionResults.filter((q) => q.isCorrect).length;
+  const computedScore = (correctCount / questionResults.length) * 100;
+
   const wrongAnswers = questionResults.filter((q) => !q.isCorrect);
 
-  // Only generate improvement tips if there are wrong answers
   let improvementTip = null;
   if (wrongAnswers.length > 0) {
     const wrongQuestionsText = wrongAnswers
@@ -89,24 +102,19 @@ export async function saveQuizResult(questions, answers, score) {
       .join("\n\n");
 
     const improvementPrompt = `
-      The user got the following ${user.industry} technical interview questions wrong:
+The user got the following ${user.industry || "technical"} interview questions wrong:
 
-      ${wrongQuestionsText}
+${wrongQuestionsText}
 
-      Based on these mistakes, provide a concise, specific improvement tip.
-      Focus on the knowledge gaps revealed by these wrong answers.
-      Keep the response under 2 sentences and make it encouraging.
-      Don't explicitly mention the mistakes, instead focus on what to learn/practice.
-    `;
+Provide a concise, specific improvement tip focusing on the knowledge gaps revealed.
+Keep it under 2 sentences and encouraging. Do not list the mistakes verbatim.
+`;
 
     try {
       const tipResult = await model.generateContent(improvementPrompt);
-
       improvementTip = tipResult.response.text().trim();
-      console.log(improvementTip);
     } catch (error) {
       console.error("Error generating improvement tip:", error);
-      // Continue without improvement tip if generation fails
     }
   }
 
@@ -114,13 +122,15 @@ export async function saveQuizResult(questions, answers, score) {
     const assessment = await db.assessment.create({
       data: {
         userId: user.id,
-        quizScore: score,
+        quizScore: computedScore,
         questions: questionResults,
         category: "Technical",
         improvementTip,
       },
     });
 
+    revalidatePath("/interview");
+    revalidatePath("/history");
     return assessment;
   } catch (error) {
     console.error("Error saving quiz result:", error);
@@ -139,18 +149,31 @@ export async function getAssessments() {
   if (!user) throw new Error("User not found");
 
   try {
-    const assessments = await db.assessment.findMany({
-      where: {
-        userId: user.id,
-      },
-      orderBy: {
-        createdAt: "asc",
-      },
+    return await db.assessment.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "asc" },
     });
-
-    return assessments;
   } catch (error) {
     console.error("Error fetching assessments:", error);
     throw new Error("Failed to fetch assessments");
   }
+}
+
+export async function deleteAssessment(id) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+  });
+
+  if (!user) throw new Error("User not found");
+
+  const deleted = await db.assessment.delete({
+    where: { id, userId: user.id },
+  });
+
+  revalidatePath("/interview");
+  revalidatePath("/history");
+  return deleted;
 }
