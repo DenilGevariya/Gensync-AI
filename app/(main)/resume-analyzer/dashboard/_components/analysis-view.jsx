@@ -1,20 +1,42 @@
 "use client";
-import { 
-  FileText, 
-  CheckCircle, 
-  XCircle, 
+
+import {
+  FileText,
+  CheckCircle,
+  XCircle,
   Target,
   Lightbulb,
   Star,
-  Calendar
+  Calendar,
+  Loader2,
+  PenSquare,
 } from "lucide-react";
-import React from "react";
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { format } from "date-fns";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { createDraftFromAnalysis } from "@/actions/analyzeresume";
 
 const AnalysisView = ({ analysis }) => {
+  const router = useRouter();
+  const [creatingDraft, setCreatingDraft] = useState(false);
+
+  const handleCreateDraft = async () => {
+    setCreatingDraft(true);
+    try {
+      const res = await createDraftFromAnalysis(analysis.id);
+      toast.success("Created improved resume draft!");
+      router.push(`/resume/${res.id}`);
+    } catch (err) {
+      toast.error(err.message || "Failed to create draft");
+    } finally {
+      setCreatingDraft(false);
+    }
+  };
   // Show message if no analysis exists
   if (!analysis) {
     return (
@@ -35,11 +57,21 @@ const AnalysisView = ({ analysis }) => {
   return (
     <div className="space-y-6">
       {/* Dashboard Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-4xl font-bold gradianet-title">Resume Analysis</h1>
-        <Badge variant="outline ">
-          Latest Analysis
-        </Badge>
+        <Button onClick={handleCreateDraft} disabled={creatingDraft}>
+          {creatingDraft ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Creating Draft...
+            </>
+          ) : (
+            <>
+              <PenSquare className="mr-2 h-4 w-4" />
+              Create Improved Resume Draft
+            </>
+          )}
+        </Button>
       </div>
 
       {/* Header Card */}

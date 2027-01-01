@@ -1,4 +1,4 @@
-import { getIndustryInsights } from "@/actions/dashboard";
+import { getDashboardBundle } from "@/actions/dashboard";
 import { getUserOnboardingStatus } from "@/actions/user";
 import { redirect } from "next/navigation";
 import React from "react";
@@ -9,11 +9,15 @@ const IndustryInsightsPage = async () => {
   if (!isOnboarded) {
     redirect("/onboarding");
   }
-  const insights = await getIndustryInsights();
+  const { insights, userSkills, userIndustry } = await getDashboardBundle();
 
   return (
     <div className="container mx-auto">
-      <DashboardView insights={insights} />
+      <DashboardView
+        insights={insights}
+        userSkills={userSkills}
+        userIndustry={userIndustry}
+      />
     </div>
   );
 };

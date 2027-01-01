@@ -62,3 +62,34 @@ export async function getIndustryInsights() {
 
   return user.industryInsight;
 }
+
+export async function getDashboardBundle() {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+    include: { industryInsight: true },
+  });
+
+  if (!user) throw new Error("User not found");
+  if (!user.industry) throw new Error("Please complete onboarding first");
+
+  let insights = user.industryInsight;
+  if (!insights) {
+    const generated = await generateAIInsights(user.industry);
+    insights = await db.industryInsight.create({
+      data: {
+        industry: user.industry,
+        ...generated,
+        nextUpdate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+    });
+  }
+
+  return {
+    insights,
+    userSkills: user.skills || [],
+    userIndustry: user.industry,
+  };
+}

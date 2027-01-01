@@ -277,3 +277,74 @@ export async function deleteResumeAnalysis(id) {
 
   return deleted;
 }
+
+/**
+ * Create a pre-populated Resume Builder draft directly from an ATS analysis
+ */
+export async function createDraftFromAnalysis(analysisId) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.user.findUnique({
+    where: { clerkUserId: userId },
+  });
+  if (!user) throw new Error("User not found");
+
+  const record = await db.resumeAnalysis.findUnique({
+    where: { id: analysisId, userId: user.id },
+  });
+  if (!record) throw new Error("Resume analysis not found");
+
+  const a = record.analysis || {};
+  const skillsList = Array.from(
+    new Set([
+      ...(a.skillsAnalysis?.present || []),
+      ...(a.keywordMatches?.missing || []).slice(0, 6),
+    ])
+  );
+  const suggestions = a.suggestions || [];
+
+  const summary = `Results-driven ${record.jobTitle} targeting ${record.companyName}. ${a.summary || ""}`.trim();
+  const skills = skillsList.join(", ");
+
+  const markdown = [
+    `## <div align="center">${user.name || "Your Name"}</div>`,
+    user.email ? `<div align="center">\n\n📧 ${user.email}\n\n</div>` : "",
+    `## Professional Summary\n\n${summary}`,
+    skills ? `## Skills\n\n${skills}` : "",
+    `## Work Experience\n\n### ${record.jobTitle} @ Company Name\n*Start Date – Present*\n\n${
+      suggestions.slice(0, 3).map((s) => `- ${s}`).join("\n") ||
+      "- Quantify your biggest impact using metrics and role keywords."
+    }`,
+    `## Education\n\n### Degree @ University\n*Year – Year*`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const draft = await db.resume.create({
+    data: {
+      userId: user.id,
+      title: `${record.jobTitle} — ${record.companyName} Draft`,
+      content: markdown,
+      atsScore: record.atsScore ?? null,
+      feedback: suggestions.join("\n"),
+      formData: {
+        contactInfo: {
+          email: user.email || "",
+          mobile: "",
+          linkedin: "",
+          twitter: "",
+        },
+        summary,
+        skills,
+        experience: [],
+        education: [],
+        projects: [],
+      },
+    },
+  });
+
+  revalidatePath("/resume");
+  revalidatePath("/history");
+  return { id: draft.id };
+}
