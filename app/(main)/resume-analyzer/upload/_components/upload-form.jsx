@@ -186,7 +186,7 @@ const UploadForm = () => {
             <div className="space-y-2">
               <Label htmlFor="resumeFile">Resume (PDF only, max 5MB)</Label>
               <div 
-                className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-gray-400 transition-colors"
+                className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
                 onClick={() => fileInputRef.current?.click()}
                 onDrop={handleDrop}
                 onDragOver={handleDragOver}
@@ -203,7 +203,7 @@ const UploadForm = () => {
                     <FileText className="h-8 w-8 text-blue-500" />
                     <div className="flex-1">
                       <p className="text-sm font-medium">{selectedFile.name}</p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-muted-foreground">
                         {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
                       </p>
                     </div>
@@ -221,11 +221,11 @@ const UploadForm = () => {
                   </div>
                 ) : (
                   <div>
-                    <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                    <p className="text-sm text-gray-600 mb-2">
+                    <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-sm text-foreground/80 mb-2">
                       Click to upload or drag & drop your resume
                     </p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted-foreground">
                       PDF files only, maximum 5MB
                     </p>
                   </div>

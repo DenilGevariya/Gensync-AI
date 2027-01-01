@@ -44,9 +44,9 @@ export default function PerformanceChart({ assessments }) {
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis domain={[0, 100]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="date" tick={{ fill: "var(--muted-foreground)" }} />
+              <YAxis domain={[0, 100]} tick={{ fill: "var(--muted-foreground)" }} />
               <Tooltip
                 content={({ active, payload }) => {
                   if (active && payload?.length) {
@@ -67,7 +67,7 @@ export default function PerformanceChart({ assessments }) {
               <Line
                 type="monotone"
                 dataKey="score"
-                stroke="hsl(var(--primary))"
+                stroke="var(--primary)"
                 strokeWidth={2}
               />
             </LineChart>

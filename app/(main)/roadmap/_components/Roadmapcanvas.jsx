@@ -16,15 +16,15 @@ import "@xyflow/react/dist/style.css";
 // --- Custom Node component ---
 function TurboNode({ data }) {
   return (
-    <div className="p-4 rounded-xl shadow-lg bg-white border border-gray-200 w-64">
-      <h3 className="font-semibold text-lg text-gray-800">{data.title}</h3>
-      <p className="text-sm text-gray-600 mt-1">{data.description}</p>
+    <div className="p-4 rounded-xl shadow-lg bg-card text-card-foreground border border-border w-64">
+      <h3 className="font-semibold text-lg">{data.title}</h3>
+      <p className="text-sm text-muted-foreground mt-1">{data.description}</p>
       {data.link && (
         <a
           href={data.link}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 inline-block text-blue-500 text-sm underline"
+          className="mt-2 inline-block text-primary text-sm underline"
         >
           Learn More
         </a>
@@ -39,15 +39,15 @@ function TurboNode({ data }) {
 // --- Branch Node (e.g., forks in roadmap) ---
 function BranchNode({ data }) {
   return (
-    <div className="p-4 rounded-xl shadow-lg bg-green-100 border border-green-300 w-64">
-      <h3 className="font-semibold text-lg text-green-800">{data.title}</h3>
-      <p className="text-sm text-green-700 mt-1">{data.description}</p>
+    <div className="p-4 rounded-xl shadow-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 w-64">
+      <h3 className="font-semibold text-lg text-emerald-900 dark:text-emerald-100">{data.title}</h3>
+      <p className="text-sm text-emerald-700 dark:text-emerald-300 mt-1">{data.description}</p>
       {data.link && (
         <a
           href={data.link}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 inline-block text-green-700 text-sm underline"
+          className="mt-2 inline-block text-emerald-700 dark:text-emerald-300 text-sm underline"
         >
           Learn More
         </a>
@@ -82,7 +82,7 @@ export default function RoadmapCanvas({ nodes, edges }) {
       fitView
       nodeTypes={nodeTypes}
     >
-      <Background color="#aaa" gap={16} />
+      <Background color="#94a3b8" gap={16} />
       <Controls />
       <MiniMap nodeStrokeWidth={3} zoomable pannable />
     </ReactFlow>

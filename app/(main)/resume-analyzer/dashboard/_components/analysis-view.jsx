@@ -141,7 +141,7 @@ const AnalysisView = ({ analysis }) => {
                 ))}
               </ul>
             ) : (
-              <p className="text-gray-500 text-sm">No specific strengths identified</p>
+              <p className="text-muted-foreground text-sm">No specific strengths identified</p>
             )}
           </CardContent>
         </Card>
@@ -164,7 +164,7 @@ const AnalysisView = ({ analysis }) => {
                 ))}
               </ul>
             ) : (
-              <p className="text-gray-500 text-sm">No specific weaknesses identified</p>
+              <p className="text-muted-foreground text-sm">No specific weaknesses identified</p>
             )}
           </CardContent>
         </Card>
@@ -181,13 +181,13 @@ const AnalysisView = ({ analysis }) => {
             {analysis.analysis.keywordMatches?.matched?.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {analysis.analysis.keywordMatches.matched.map((keyword, idx) => (
-                  <Badge key={idx} className="bg-green-100 text-green-800">
+                  <Badge key={idx} className="bg-green-500/15 text-green-700 dark:text-green-400 border-green-500/30">
                     {keyword}
                   </Badge>
                 ))}
               </div>
             ) : (
-              <p className="text-gray-500 text-sm">No matched keywords found</p>
+              <p className="text-muted-foreground text-sm">No matched keywords found</p>
             )}
           </CardContent>
         </Card>
@@ -201,13 +201,13 @@ const AnalysisView = ({ analysis }) => {
             {analysis.analysis.keywordMatches?.missing?.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {analysis.analysis.keywordMatches.missing.map((keyword, idx) => (
-                  <Badge key={idx} variant="outline" className="border-red-200 text-red-600">
+                  <Badge key={idx} variant="outline" className="border-red-500/30 text-red-600 dark:text-red-400">
                     {keyword}
                   </Badge>
                 ))}
               </div>
             ) : (
-              <p className="text-gray-500 text-sm">No missing keywords identified</p>
+              <p className="text-muted-foreground text-sm">No missing keywords identified</p>
             )}
           </CardContent>
         </Card>
@@ -235,7 +235,7 @@ const AnalysisView = ({ analysis }) => {
               ))}
             </ul>
           ) : (
-            <p className="text-gray-500 text-sm">No specific suggestions available</p>
+            <p className="text-muted-foreground text-sm">No specific suggestions available</p>
           )}
         </CardContent>
       </Card>
@@ -257,7 +257,7 @@ const AnalysisView = ({ analysis }) => {
                 ))}
               </div>
             ) : (
-              <p className="text-gray-500 text-sm">No skills identified from resume</p>
+              <p className="text-muted-foreground text-sm">No skills identified from resume</p>
             )}
           </CardContent>
         </Card>
@@ -277,7 +277,7 @@ const AnalysisView = ({ analysis }) => {
                 ))}
               </div>
             ) : (
-              <p className="text-gray-500 text-sm">No skill recommendations available</p>
+              <p className="text-muted-foreground text-sm">No skill recommendations available</p>
             )}
           </CardContent>
         </Card>

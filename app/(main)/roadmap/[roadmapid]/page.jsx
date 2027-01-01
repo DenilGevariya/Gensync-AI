@@ -35,8 +35,8 @@ export default async function RoadmapPage({ params }) {
           </Button>
         </Link>
         <h1 className="text-3xl font-bold">{roadmapTitle}</h1>
-        <p className="text-gray-600">{description}</p>
-        <span className="inline-block mt-2 px-4 py-1 bg-blue-100 text-blue-600 rounded-full text-sm">
+        <p className="text-muted-foreground">{description}</p>
+        <span className="inline-block mt-2 px-4 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium">
           Duration: {duration}
         </span>
       </div>

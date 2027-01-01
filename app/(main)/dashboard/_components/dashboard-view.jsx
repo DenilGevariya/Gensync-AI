@@ -130,9 +130,9 @@ const DashboardView = ({ insights }) => {
           <div className="h-[400px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={salaryData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="name" tick={{ fill: "var(--muted-foreground)" }} />
+                <YAxis tick={{ fill: "var(--muted-foreground)" }} />
                 <Tooltip
                   content={({ active, payload, label }) => {
                     if (active && payload && payload.length) {
@@ -150,9 +150,9 @@ const DashboardView = ({ insights }) => {
                     return null;
                   }}
                 />
-                <Bar dataKey="min" fill="#94a3b8" name="Min Salary (K)" />
-                <Bar dataKey="median" fill="#64748b" name="Median Salary (K)" />
-                <Bar dataKey="max" fill="#475569" name="Max Salary (K)" />
+                <Bar dataKey="min" fill="var(--chart-3)" name="Min Salary (K)" />
+                <Bar dataKey="median" fill="var(--chart-2)" name="Median Salary (K)" />
+                <Bar dataKey="max" fill="var(--chart-1)" name="Max Salary (K)" />
               </BarChart>
             </ResponsiveContainer>
           </div>
