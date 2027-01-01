@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, FileSearch } from "lucide-react";
 import { Button } from "./ui/button";
+import HeroParallax from "./home/hero-parallax";
 
 const STATS = [
   { value: "50+", label: "Industries" },
@@ -118,6 +119,7 @@ const HeroSection = () => {
 
           {/* Right Column — Architectural Framed Hero Showcase */}
           <div className="hero-reveal hero-reveal-delay-2 w-full min-w-0 lg:col-span-7">
+            <HeroParallax>
             <div className="relative rounded-2xl border border-slate-200/90 bg-white/85 p-2 shadow-[0_24px_64px_-24px_rgba(10,20,38,0.22)] backdrop-blur-sm sm:rounded-[26px] sm:p-2.5 dark:border-white/10 dark:bg-slate-900/70 dark:shadow-[0_28px_80px_-28px_rgba(0,0,0,0.85),0_0_0_1px_rgba(56,189,248,0.08)]">
               {/* Minimal top editorial frame bar */}
               <div className="flex items-center justify-between px-2.5 pb-2 pt-1 sm:px-3 sm:pb-2.5">
@@ -173,6 +175,7 @@ const HeroSection = () => {
             <p className="mt-3 px-1 text-right text-[11px] tracking-wide text-slate-500 dark:text-slate-400">
               Built for job seekers, engineers, and career switchers.
             </p>
+            </HeroParallax>
           </div>
         </div>
       </div>
